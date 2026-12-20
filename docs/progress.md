@@ -13,7 +13,9 @@ Earlier draft, staging-only, and unwaived-benchmark statements describe those ch
 - A crown marks the gem that ties the best, and the prompt says “One more for a new best!” when you are level.
 - The title shows six crests cut from the existing king portraits by `scripts/make-crests.mjs`. Each is under 8 KB. Unmet opponents stay as silhouettes. New ones pop once.
 - All sounds reuse existing effects. No new art was generated and no lines were recorded.
-- `npm run ci` passed type-check, production build and all 396 tests in 36 files.
+- Two independent code reviews found eight problems; all are fixed. They covered a stalled miss after a resize, a stale companion, the screen-reader score, a silent wrong move, held keys and a cheer over the miss.
+- The review also found the selection lift cancelling pieces as they drop in. The fix applies to the lesson intro drop too, which had the same conflict.
+- `npm run ci` passed type-check, production build and all 397 tests in 36 files.
 - Checked desktop, a 375 × 812 phone and an 812 × 375 landscape phone in Chrome. Covered the reveal, skip, lockout, review, record, tie and title return.
 - The app window was off screen during testing, so animation frames were sampled by pausing CSS animations. No physical phone or child playtest took place. Nothing was deployed.
 

@@ -6,10 +6,10 @@ import { gauntletVoices } from '../audio/voiceScript';
 import type { StarterType } from '../game/companions';
 import { courseFoeArt } from '../game/courseCast';
 import { courseRegion } from '../game/curriculum';
-import { firstMeeting, gauntletBand, gauntletCrown, GauntletRun, STAGE_LENGTH } from '../game/gauntlet';
+import { gauntletBand, gauntletCrown, GauntletRun, opponentArrival, STAGE_LENGTH } from '../game/gauntlet';
 import { GAUNTLET_LINES, gauntletCheer } from '../game/gauntletCheers';
 import { uciMove } from '../game/puzzle';
-import { gauntletBest } from '../gauntletSave';
+import { gauntletBest, gauntletCrests } from '../gauntletSave';
 import { store } from '../store';
 import { loadTokensWhilePlaying } from '../ui/boardTokens';
 import { CourseHolds } from '../ui/coursePresentation';
@@ -142,6 +142,7 @@ export class GauntletScene extends BaseScene {
     const ready = this.nextRun?.previousBest === gauntletBest.score && (!this.chosen || this.nextRun.companion === this.chosen) ? this.nextRun : undefined;
     this.nextRun = undefined;
     this.run = ready ?? this.deal();
+    gauntletCrests.meetFirst();
     // Without a journey, the companion picked for the first run stays for the visit.
     this.chosen ??= this.run.companion;
     this.dealing = true;
@@ -331,11 +332,12 @@ export class GauntletScene extends BaseScene {
     this.run.next();
     const line = gauntletCheer(this.run.companion, score, this.run.previousBest, this.previousCheer);
     if (line && !isModalOpen()) void this.cheer(line);
-    if (milestone) {
+    const arrival = opponentArrival(score, this.run.previousBest);
+    if (arrival) {
       // The beaten opponent is knocked from the standard and the next one lands.
       audio.sfx('fly', { gain: .5, pan: .35 });
       audio.sfx('stomp-land', { gain: .75, rate: .82, delay: .32, vary: false });
-      if (firstMeeting(score, this.run.previousBest)) audio.sfx('promote', { gain: .38, delay: .42, vary: false });
+      if (arrival === 'new') audio.sfx('promote', { gain: .38, delay: .42, vary: false });
     }
     this.readyPosition();
     this.requestLayout();

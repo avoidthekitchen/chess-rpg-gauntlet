@@ -3,7 +3,7 @@ import { soundToggle, voiceAttr } from '../audio/ui';
 import { COMPANION_VOICES, voiceKey } from '../audio/voiceRoles';
 import { STARTERS, type StarterType } from '../game/companions';
 import { courseCast } from '../game/courseCast';
-import { firstMeeting, gauntletBand, gauntletCrown, gauntletOutcome, OPPONENTS, STAGE_LENGTH, type GauntletRun } from '../game/gauntlet';
+import { gauntletBand, gauntletCrown, gauntletOutcome, opponentArrival, OPPONENTS, STAGE_LENGTH, type GauntletRun } from '../game/gauntlet';
 import { GAUNTLET_LINES } from '../game/gauntletCheers';
 import { BOARD_LEFT, BOARD_SPAN, BOARD_TOP, DEPTH } from './boardGeometry';
 import { crestFile, reviewPortraitFile } from './courseArt';
@@ -33,18 +33,28 @@ export const opponentName = (region: string) => region === 'finale' ? 'the Lich 
 
 export type TurnUpdate = 'puzzle' | 'caption' | Move;
 
-export function describeMove(m: Move, mode: 'review' | 'reply' = 'review') {
+export function describeMove(m: Move, mode: 'review' | 'route' = 'review') {
   const side = whiteOrBlack(m.color);
-  const piece = `${side} ${pieceName(m.piece)}${mode === 'reply' ? ' from ' + m.from : ''}`;
+  const piece = `${side} ${pieceName(m.piece)}${mode === 'route' ? ' from ' + m.from : ''}`;
   const ending = m.san.endsWith('#') ? '. Checkmate!' : m.san.endsWith('+') ? '. Check!' : '.';
   if (m.isKingsideCastle() || m.isQueensideCastle()) {
     const castle = `${side} castles ${m.isKingsideCastle() ? 'kingside' : 'queenside'}`;
-    return castle + (mode === 'reply' ? `, king from ${m.from} to ${m.to}` : '') + ending;
+    return castle + (mode === 'route' ? `, king from ${m.from} to ${m.to}` : '') + ending;
   }
   if (m.isEnPassant()) return `${piece} takes en passant on ${m.to}${ending}`;
   const move = m.captured ? `takes ${pieceName(m.captured)} on` : 'to';
   const promotion = m.promotion ? `, promotes to ${pieceName(m.promotion)}` : '';
   return `${piece} ${move} ${m.to}${promotion}${ending}`;
+}
+
+/** Mark only the part of the move that was wrong. A promotion can have both squares right. */
+export function missFeedback(answer: Move, played: Move) {
+  const sameTarget = answer.to === played.to;
+  if (sameTarget && answer.from === played.from && answer.promotion) {
+    return { mark: null, message: `Promote to a ${pieceName(answer.promotion)}.` };
+  }
+  if (sameTarget) return { mark: played.from, message: `Move the ${pieceName(answer.piece)} from ${answer.from}.` };
+  return { mark: played.to, message: 'The green arrow shows the answer.' };
 }
 
 /** The keyboard cursor stays on the player's square. Announce the reply once,
@@ -61,7 +71,7 @@ export function turnPrompt(run: Pick<GauntletRun, 'solver' | 'step' | 'streak' |
     // A cheer can cover the prompt. Announce the target on the turn it matters.
     const score = justWon ? `New best! ${run.streak}. Old best ${run.previousBest}.` : `Streak ${run.streak}.`;
     announcement = `${score} ${label}${check ? '' : '.'} ${nextGem !== null ? prompt : message}`;
-  } else if (update !== 'caption') announcement = `${describeMove(update, 'reply')} ${side} to move.`;
+  } else if (update !== 'caption') announcement = `${describeMove(update, 'route')} ${side} to move.`;
   return { label, message, announcement };
 }
 
@@ -213,7 +223,7 @@ export class GauntletHud {
       if (entering) {
         void match.offsetWidth;
         match.classList.add('arriving');
-        match.classList.toggle('meeting', firstMeeting(run.streak, run.previousBest));
+        match.classList.toggle('meeting', opponentArrival(run.streak, run.previousBest) === 'new');
       }
     }
     if (run.streak % STAGE_LENGTH === 0) this.gems(0);
@@ -291,12 +301,13 @@ export class GauntletHud {
       const p = (turn: number) => `${(b.x - Math.cos(angle + turn) * size).toFixed(3)},${(b.y - Math.sin(angle + turn) * size).toFixed(3)}`;
       return `${b.x.toFixed(3)},${b.y.toFixed(3)} ${p(-.48)} ${p(.48)}`;
     };
-    const wrong = line(played, .22), right = line(answer, .3);
+    const { mark, message } = missFeedback(answer, played);
+    const right = line(answer, .3);
     const path = (l: ReturnType<typeof line>) => `M${l.a.x.toFixed(3)} ${l.a.y.toFixed(3)}L${l.end.x.toFixed(3)} ${l.end.y.toFixed(3)}`;
-    const x = wrong.b, cross = .17;
-    this.get('.g-reveal').innerHTML = `
-      <g class="g-played"><path d="${path(wrong)}"/>
-        <path class="g-x" d="M${x.x - cross} ${x.y - cross}l${2 * cross} ${2 * cross}M${x.x + cross} ${x.y - cross}l${-2 * cross} ${2 * cross}"/></g>
+    const x = mark && at(mark), cross = .17;
+    const mistake = x ? `<g class="g-played"><path d="${path(line(played, .22))}"/>
+        <path class="g-x" d="M${x.x - cross} ${x.y - cross}l${2 * cross} ${2 * cross}M${x.x + cross} ${x.y - cross}l${-2 * cross} ${2 * cross}"/></g>` : '';
+    this.get('.g-reveal').innerHTML = `${mistake}
       <g class="g-answer-arrow">
         <rect class="g-from" x="${(right.a.x - .46).toFixed(3)}" y="${(right.a.y - .46 * DEPTH).toFixed(3)}" width=".92" height="${(.92 * DEPTH).toFixed(3)}" rx=".08"/>
         <circle class="g-ring" cx="${right.b.x}" cy="${right.b.y}" r=".44"/>
@@ -310,8 +321,8 @@ export class GauntletHud {
     turn.classList.add('missed');
     turn.removeAttribute('data-voice');
     turn.querySelector('h2')!.textContent = 'Not quite!';
-    turn.querySelector('p')!.textContent = 'The green arrow shows the answer.';
-    this.announce(`Run over. The answer was: ${describeMove(answer)}`);
+    turn.querySelector('p')!.textContent = message;
+    this.announce(`Run over. The answer was ${describeMove(answer, 'route')}`);
   }
 
   clearReveal() { this.get('.g-reveal').replaceChildren(); }
@@ -421,7 +432,7 @@ export class GauntletHud {
       ${standing ? `<p class="g-standing">${standing}</p>` : ''}
       <ol class="g-trail" aria-label="${esc(reachedLabel)}">${trail}</ol>
       ${where ? `<p class="g-where">${where}</p>` : ''}
-      ${answer ? `<p class="g-answer" id="g-missed"><span>The answer</span>${esc(describeMove(answer))}</p>` : ''}
+      ${answer ? `<p class="g-answer" id="g-missed"><span>The answer</span>${esc(describeMove(answer, 'route'))}</p>` : ''}
       <p class="g-end-line">“${esc(line)}”</p>
       <button data-action="again" class="g-primary">${again}Play again</button>
       <button data-action="solution">Show me the solution</button>

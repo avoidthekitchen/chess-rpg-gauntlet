@@ -65,7 +65,7 @@ Reduced motion keeps the board still. The speaker button and piece style use the
 - Tie that score and the crown moves to the next empty gem. After a fifth solve it marks the first gem in the new row.
 - Solve that puzzle to win the crown. It stays with your streak for the rest of the run. **Old best** keeps the score you beat.
 - The crown glints once on landing and then stays still. With reduced motion, it changes places immediately.
-- Every fifth solve, the beaten opponent topples out of the side panel and the next one drops in. The board keeps playing throughout.
+- Every fifth solve through 25, the next opponent takes the stage. The Lich King stays after that. The fifth-solve chime continues.
 - The first time a run gets past the opponent that ended your best run, a “New challenger!” tag appears.
 - The first board of each run deals its pieces in within a quarter second.
 
@@ -73,10 +73,13 @@ Reduced motion keeps the board still. The speaker button and piece style use the
 
 1. The wrong move lands with a low thud. The piece flushes red and shakes, and the board jolts once.
 2. The board and landscape lose their colour and the music goes muffled. The side panels stay in colour.
-3. The move is taken back. A dashed red line marks the move you played. A green arrow draws the answer, with its piece outlined.
+3. The move is taken back. A green arrow shows the answer. A red X marks the wrong square on the dashed line.
 4. About 1.5 seconds later the result appears. Any tap or key skips straight to it.
 
-The result compares this run with the best that stood when it began:
+If the destination was right, the X marks the piece that moved. If only the promotion was wrong, the caption names the right piece.
+The result names both squares even if you skip the reveal.
+
+The result compares this run with the best that stood when it began.
 
 | Result | Heading | Below the score |
 | --- | --- | --- |
@@ -90,7 +93,7 @@ A line names the opponent reached and, if further, the one your best run reached
 **Play again** has focus, so Enter or Space starts a new run. Buttons ignore input for the first 0.38 seconds, so a held key cannot skip the result.
 The next run is dealt while the result is showing. Colour and music return as soon as you play again, watch the solution or leave.
 
-The title button shows the same six crests. A newly reached crest pops once there too.
+The title button shows the same six crests. Facing the Bog Goblins counts even if you solve no puzzles. Each crest pops once on the title.
 
 ## Local progress
 
@@ -105,6 +108,7 @@ When storage is blocked, the page keeps the best through retries and labels it a
 | Chapter shortcut | `pawnshire-preview-gauntlet-best-v1:<region>` |
 
 The count of crests already revealed on the title uses the same keys with `crests` in place of `best`.
+No entry means the Gauntlet is unplayed. Zero means the player met the Goblins and has yet to return to the title.
 
 ## Puzzle selection
 

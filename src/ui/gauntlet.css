@@ -452,14 +452,25 @@ canvas.g-dim { filter: saturate(.2) brightness(.7); }
   .g-card .g-where { display: none; }
   .g-card .g-end-line { margin: 6px 0 12px; font-size: 18px; }
 }
-@media (max-height: 560px) {
+/* Leave room for six crests and a full promotion answer, even on a tie. */
+@media (max-height: 640px), (max-width: 374px) {
   .g-card { padding: 45px 20px 6px; margin: 35px 0 0; }
   .g-medal { width: 76px; height: 76px; left: calc(50% - 38px); top: -38px; }
   .g-card h2 { font-size: 36px; }
+  .g-trail { margin-top: 12px; gap: 5px; }
+  .g-trail li { width: 32px; height: 32px; }
+}
+@media (max-height: 580px) {
   .g-card .g-end-line { display: none; }
   .g-card .g-answer { margin-bottom: 12px; }
-  .g-trail { margin-top: 12px; }
-  .g-trail li { width: 32px; height: 32px; }
+}
+@media (max-height: 535px) and (max-width: 449px) {
+  .g-card { padding: 32px 14px 2px; margin-top: 28px; }
+  .g-medal { width: 60px; height: 60px; left: calc(50% - 30px); top: -30px; }
+  .g-card h2 { font-size: 32px; }
+  .g-card > strong { font-size: 22px; margin-top: 4px; }
+  .g-card .g-answer { padding: 4px 8px; font-size: 14px; }
+  .g-card button { min-height: 44px; }
 }
 @media (max-height: 470px) and (min-width: 450px) {
   .g-result:not([hidden]) { padding-inline: max(56px,env(safe-area-inset-left)) max(56px,env(safe-area-inset-right)); }

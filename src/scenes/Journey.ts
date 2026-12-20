@@ -5,7 +5,7 @@ import { DIFFICULTIES, type DifficultyId } from '../game/difficulty';
 import { markIntroSeen, pendingIntro, endingPending, finaleInterludeUnlocked, finalEncounter, journeyComplete, lessonUnlocked, regionUnlocked, type JourneySave } from '../game/journey';
 import { clearJourney, loadJourney, newJourneyForMode, persistJourney } from '../journeySave';
 import { gauntletBest, gauntletCrests } from '../gauntletSave';
-import { OPPONENTS, opponentIndex } from '../game/gauntlet';
+import { OPPONENTS } from '../game/gauntlet';
 import { closeModal, esc, isModalOpen, showModal } from '../ui/overlay';
 import { BaseScene, goTo } from '../ui/screen';
 import { coverImage } from '../ui/widgets';
@@ -219,15 +219,15 @@ export class JourneyScene extends BaseScene {
         { action: 'gauntlet', title: 'The Gauntlet', art: 'knight', detail: best ? `Best streak · ${best}` : 'How many in a row?' },
       ];
       // Six opponent crests: lit once reached, dark until then. A newly reached crest pops once.
-      const reached = best ? opponentIndex(best) + 1 : 0;
+      const reached = gauntletCrests.reached(best);
       const shown = Math.min(gauntletCrests.shown, reached);
-      const crests = `<span class="title-crests" role="img" aria-label="${reached ? `${reached} of ${OPPONENTS.length} Gauntlet opponents reached` : 'Six Gauntlet opponents to meet'}">${OPPONENTS.map((region, i) =>
+      const crests = `<span id="title-crests" class="title-crests" role="img" aria-label="${reached ? `${reached} of ${OPPONENTS.length} Gauntlet opponents reached` : 'Six Gauntlet opponents to meet'}">${OPPONENTS.map((region, i) =>
         `<i class="${i < reached ? 'met' : ''} ${i >= shown && i < reached ? 'new' : ''}" style="--i:${i - shown}"><img src="${import.meta.env.BASE_URL}sprites/${crestFile(region)}" alt=""/></i>`).join('')}</span>`;
-      if (reached > gauntletCrests.shown) gauntletCrests.show(reached);
+      if (reached > shown) gauntletCrests.show(reached);
       this.hud.innerHTML = `<section class="journey-title-scene" aria-label="Pawnshire title screen">${soundToggle()}
         <div class="journey-title-copy"><h1>Pawnshire</h1><p class="journey-title-subtitle">Win back your crown, one puzzle at a time.</p>
           <div class="journey-title-actions">${modes.map(m => `
-            <button class="title-mode ${m.action === 'gauntlet' ? 'title-gauntlet' : 'title-story'}" data-action="${m.action}" aria-label="${m.title}" aria-describedby="mode-${m.action}">
+            <button class="title-mode ${m.action === 'gauntlet' ? 'title-gauntlet' : 'title-story'}" data-action="${m.action}" aria-label="${m.title}" aria-describedby="mode-${m.action}${m.action === 'gauntlet' ? ' title-crests' : ''}">
               <img src="${import.meta.env.BASE_URL}sprites/${m.art}-ally.webp" alt=""/>
               <span><strong>${m.title}</strong><small id="mode-${m.action}">${esc(m.detail)}</small>${m.action === 'gauntlet' ? crests : ''}</span>
               <svg width="12" height="20" viewBox="0 0 12 20" aria-hidden="true"><path d="m2 2 8 8-8 8" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>

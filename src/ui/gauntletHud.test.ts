@@ -1,6 +1,8 @@
 import { Chess } from 'chess.js';
 import { describe, expect, it } from 'vitest';
-import { describeMove, turnPrompt } from './gauntletHud';
+import { GAUNTLET_PUZZLES } from '../game/gauntlet';
+import { puzzleStart } from '../game/puzzle';
+import { describeMove, missFeedback, turnPrompt } from './gauntletHud';
 
 describe('Gauntlet reply announcements', () => {
   it('identifies both squares so a player can follow the reply without moving focus', () => {
@@ -53,9 +55,31 @@ describe('Gauntlet reply announcements', () => {
 
   it('names captures, checks and the castling king’s route', () => {
     const board = new Chess('4k3/8/8/8/8/8/4p3/4R1K1 w - - 0 1');
-    expect(describeMove(board.move('e1e2'), 'reply')).toBe('White rook from e1 takes pawn on e2. Check!');
+    expect(describeMove(board.move('e1e2'), 'route')).toBe('White rook from e1 takes pawn on e2. Check!');
     const castle = new Chess('r3k3/8/8/8/8/8/8/6K1 b q - 0 1');
-    expect(describeMove(castle.move('e8c8'), 'reply')).toBe('Black castles queenside, king from e8 to c8.');
+    expect(describeMove(castle.move('e8c8'), 'route')).toBe('Black castles queenside, king from e8 to c8.');
+  });
+});
+
+describe('Gauntlet miss feedback', () => {
+  function miss(id: string, move: string) {
+    const { fen, solution } = puzzleStart(GAUNTLET_PUZZLES.find(p => p.id === id)!);
+    const answer = new Chess(fen).move(solution[0]);
+    return { ...missFeedback(answer, new Chess(fen).move(move)), answer: describeMove(answer, 'route') };
+  }
+
+  it('marks the wrong destination unless two pieces can reach the answer square', () => {
+    expect(miss('030o8', 'f8f7').mark).toBe('f7');
+    expect(miss('030o8', 'f2f3')).toEqual({
+      mark: 'f2', message: 'Move the rook from f8.', answer: 'Black rook from f8 to f3. Check!',
+    });
+  });
+
+  it('names the right promotion without marking either correct square as wrong', () => {
+    expect(miss('1Cwwp', 'e7e8n')).toEqual({
+      mark: null, message: 'Promote to a queen.', answer: 'White pawn from e7 to e8, promotes to queen. Checkmate!',
+    });
+    expect(miss('0D1rh', 'g2g1b')).toMatchObject({ mark: null, message: 'Promote to a knight.' });
   });
 });
 

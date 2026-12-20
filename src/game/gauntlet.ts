@@ -23,9 +23,12 @@ export function gauntletCrown(streak: number, previousBest: number) {
   };
 }
 
-/** True when this opponent was never met before: the run has gone further than the best run did. */
-export const firstMeeting = (streak: number, previousBest: number) =>
-  streak > 0 && opponentIndex(streak) > opponentIndex(previousBest);
+/** Only the solve that changes opponents gets an entrance. The King stays after 25. */
+export function opponentArrival(streak: number, previousBest: number) {
+  const current = opponentIndex(streak);
+  if (current === opponentIndex(streak - 1)) return null;
+  return current > opponentIndex(previousBest) ? 'new' : 'returning';
+}
 
 export interface GauntletOutcome {
   kind: 'record' | 'tie' | 'close' | 'over';

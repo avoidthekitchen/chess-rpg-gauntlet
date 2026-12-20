@@ -3,6 +3,15 @@
 One entry per build step. The latest entry follows the [curriculum-first scope](curriculum-first.md); older entries preserve historical decisions.
 Earlier draft, staging-only, and unwaived-benchmark statements describe those checkpoints. The later owner decisions supersede those restrictions.
 
+## 2026-12-20 — Gauntlet review fixes
+
+- If two pieces can reach the answer square, the X marks the piece that moved. A wrong promotion choice gets the right piece in words.
+- The result and live announcement name both squares. The title remembers meeting the Goblins even when the first run ends at zero.
+- The result fits narrow phones. Opponent entrances stop at 25 solves. Fifth-solve celebrations continue.
+- Independent design and code reviews found no remaining blockers. Chromium and WebKit covered 38 viewport sizes, including 320 × 480 and 320 × 568.
+- Both browsers passed the production playthrough from a first miss through beating a record, watching the solution, retrying and reloading.
+- `npm run ci` passed the type-check, build and 410 tests in 36 files. All 1,200 puzzles matched the local Lichess database.
+
 ## 2026-12-20 — Win the Crown
 
 - [One crown](review/gauntlet-crown.webp) leaves Best at a tie. It marks the next empty gem and moves to the streak when the player beats the record.

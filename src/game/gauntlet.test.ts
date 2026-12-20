@@ -2,7 +2,7 @@ import { Chess, type Move } from 'chess.js';
 import { describe, expect, it } from 'vitest';
 import retired from '../../data/retired-puzzle-ids.json';
 import { COURSE_LESSONS } from './curriculum';
-import { GAUNTLET_PUZZLES, GauntletDeck, GauntletRun, OPPONENTS, firstMeeting, gauntletBand, gauntletCrown, gauntletOutcome, opponentIndex } from './gauntlet';
+import { GAUNTLET_PUZZLES, GauntletDeck, GauntletRun, OPPONENTS, gauntletBand, gauntletCrown, gauntletOutcome, opponentArrival, opponentIndex } from './gauntlet';
 import { GAUNTLET_LINES, gauntletCheer } from './gauntletCheers';
 import { playPuzzleTurn, puzzleStart, uciMove } from './puzzle';
 
@@ -226,12 +226,15 @@ describe('Gauntlet run comparisons', () => {
     expect(OPPONENTS[opponentIndex(12)]).toBe(gauntletBand(12).region);
   });
 
-  it('counts a first meeting only past the opponent that ended the best run', () => {
-    expect(firstMeeting(0, 0)).toBe(false);
-    expect(firstMeeting(5, 0)).toBe(true);
-    expect(firstMeeting(5, 7)).toBe(false);
-    expect(firstMeeting(10, 7)).toBe(true);
-    expect(firstMeeting(30, 27)).toBe(false);
+  it('marks arrivals only on an opponent change, even when the best was set well before the King', () => {
+    expect(opponentArrival(0, 0)).toBeNull();
+    expect(opponentArrival(5, 0)).toBe('new');
+    expect(opponentArrival(5, 7)).toBe('returning');
+    expect(opponentArrival(10, 7)).toBe('new');
+    expect(opponentArrival(11, 7)).toBeNull();
+    expect(opponentArrival(25, 6)).toBe('new');
+    expect(opponentArrival(30, 6)).toBeNull();
+    expect(opponentArrival(30, 27)).toBeNull();
   });
 
   it('compares a finished run with the best that stood when it began', () => {

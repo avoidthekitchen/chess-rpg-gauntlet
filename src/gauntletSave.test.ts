@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GAUNTLET_CRESTS_KEY, GAUNTLET_KEY, GauntletBest, gauntletCrests } from './gauntletSave';
+import { GAUNTLET_CRESTS_KEY, GAUNTLET_KEY, GauntletBest, GauntletCrests } from './gauntletSave';
 import { JOURNEY_KEY, clearJourney } from './journeySave';
 
 describe('Gauntlet local best', () => {
@@ -77,16 +77,47 @@ describe('Gauntlet local best', () => {
     expect(best.temporary).toBe(true);
   });
 
+  it('keeps the first meeting through a zero-solve run and reload without setting a best', () => {
+    const crests = new GauntletCrests();
+    expect(crests.reached(0)).toBe(0);
+    expect(values.has(GAUNTLET_CRESTS_KEY)).toBe(false);
+    crests.meetFirst();
+    const title = new GauntletCrests();
+    expect(title.reached(0)).toBe(1);
+    expect(title.shown).toBe(0);
+    title.show(1);
+    const again = new GauntletCrests();
+    again.meetFirst();
+    expect(again.reached(0)).toBe(1);
+    expect(again.shown).toBe(1);
+    expect(values.has(GAUNTLET_KEY)).toBe(false);
+  });
+
+  it('keeps crests for this visit when storage is blocked', () => {
+    vi.stubGlobal('localStorage', undefined);
+    const crests = new GauntletCrests();
+    crests.meetFirst();
+    expect(crests.reached(0)).toBe(1);
+    crests.show(1);
+    crests.meetFirst();
+    expect(crests.shown).toBe(1);
+  });
+
   it('remembers revealed crests beside the best, only ever counting up to six', () => {
+    const crests = new GauntletCrests();
     expect(GAUNTLET_CRESTS_KEY).toBe('pawnshire-gauntlet-crests-v1');
-    expect(gauntletCrests.shown).toBe(0);
-    gauntletCrests.show(2);
-    gauntletCrests.show(1);
-    gauntletCrests.show(7);
-    expect(gauntletCrests.shown).toBe(2);
-    for (const value of ['0', '7', 'x', '2.5']) {
+    expect(crests.shown).toBe(0);
+    expect(crests.reached(5)).toBe(2);
+    crests.show(2);
+    crests.meetFirst();
+    crests.show(1);
+    crests.show(7);
+    expect(new GauntletCrests().shown).toBe(2);
+    for (const value of ['7', 'x', '2.5', '-1', '']) {
       values.set(GAUNTLET_CRESTS_KEY, value);
-      expect(gauntletCrests.shown).toBe(0);
+      const reloaded = new GauntletCrests();
+      expect(reloaded.shown).toBe(0);
+      expect(reloaded.reached(0)).toBe(0);
     }
   });
 });

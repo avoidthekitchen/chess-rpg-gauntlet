@@ -56,6 +56,8 @@ export class GauntletScene extends BaseScene {
 
   init(data: { companion?: StarterType } = {}) {
     this.chosen = data.companion;
+    // Phaser reuses the scene. A run dealt on an earlier visit may carry another companion.
+    this.nextRun = undefined;
     this.queuedFactions.clear();
     this.style = store.get('pawnshire-journey-pieces') === 'classic' ? 'classic' : 'tokens';
     this.hud = new GauntletHud();
@@ -124,7 +126,7 @@ export class GauntletScene extends BaseScene {
     this.mood(false);
     this.phase = 'play';
     // A deal made before a record was set would carry the old best.
-    const ready = this.nextRun?.previousBest === gauntletBest.score ? this.nextRun : undefined;
+    const ready = this.nextRun?.previousBest === gauntletBest.score && (!this.chosen || this.nextRun.companion === this.chosen) ? this.nextRun : undefined;
     this.nextRun = undefined;
     this.run = ready ?? this.deal();
     // Without a journey, the companion picked for the first run stays for the visit.
@@ -331,6 +333,10 @@ export class GauntletScene extends BaseScene {
   private async missed(move: Move, before: { from: Square; to: Square } | null) {
     const token = this.session;
     this.busy = false;
+    // A cheer still playing must not chatter over the miss.
+    this.cheerId++;
+    this.line = null;
+    audio.hush();
     this.flushLayout();
     audio.sfx('stomp-land', { rate: .6, gain: .95, vary: false });
     audio.sfx('nudge', { gain: .7, vary: false, delay: .08 });
@@ -371,7 +377,7 @@ export class GauntletScene extends BaseScene {
   }
 
   private boardSound({ kind, square, piece }: BoardSound) {
-    if (this.phase !== 'play' && this.phase !== 'review') return;
+    if (this.phase === 'result' || this.phase === 'leaving') return;
     const pan = ('abcdefgh'.indexOf(square[0]) - 3.5) * (this.run.solver === 'w' ? .1 : -.1);
     const sound = kind === 'land' ? 'place' : kind === 'step-land' ? 'stomp-land' : kind === 'step' ? 'stomp' : kind;
     audio.sfx(sound, { pan, gain: kind === 'hop' ? .45 : .7, rate: piece === 'q' || piece === 'k' ? .94 : 1 });

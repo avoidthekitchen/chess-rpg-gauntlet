@@ -148,6 +148,17 @@ describe('Gauntlet retries', () => {
     expect(s['run'].previousBest).toBe(9);
   });
 
+  it('never brings a run dealt for one companion to a visit with another', () => {
+    const s = scene('n');
+    s['run'].status = 'over';
+    vi.spyOn(audio, 'speak').mockResolvedValue(false);
+    s['result']();
+    expect(s['nextRun']!.companion).toBe('n');
+    s['chosen'] = 'b';
+    s['startRun']();
+    expect(s['run'].companion).toBe('b');
+  });
+
   it('opens the music again on every way out of a missed run', () => {
     const muffle = vi.spyOn(audio, 'muffle');
     const s = scene('b');

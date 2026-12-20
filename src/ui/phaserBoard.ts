@@ -83,6 +83,8 @@ interface PieceNode {
   /** Squash, stretch, lift and tilt happen here, pivoting on the base. */
   pose: Phaser.GameObjects.Container;
   body: Phaser.GameObjects.Image | Phaser.GameObjects.Text;
+  /** Still dropping onto the board, so the selection lift must not take over its pose. */
+  entering?: boolean;
 }
 
 type Point = { x: number; y: number };
@@ -262,7 +264,7 @@ export class PhaserBoard {
     });
     this.shake(4);
     this.dust(this.ground(sq), 5, 0.8);
-    return new Promise(resolve => {
+    const shudder = new Promise<void>(resolve => {
       const swing = 0.16;
       this.scene.tweens.chain({
         targets: p.pose,
@@ -270,6 +272,8 @@ export class PhaserBoard {
         onComplete: () => resolve(),
       });
     });
+    // A rebuild kills tweens without completing them. Never let the miss wait on one.
+    return Promise.race([shudder, sleep(500)]).then(() => {});
   }
 
   /** A quick shimmer for Rewind. */
@@ -491,7 +495,7 @@ export class PhaserBoard {
       this.setGlow(p, kind);
       const lift = v.selected === p.square ? -this.W * 0.1 : 0;
       if (this.reduced) p.pose.y = lift;
-      else if (p.pose.y !== lift) this.tween({ targets: p.pose, y: lift, duration: 120, ease: 'Cubic.easeOut' });
+      else if (p.pose.y !== lift && !p.entering) this.tween({ targets: p.pose, y: lift, duration: 120, ease: 'Cubic.easeOut' });
     }
   }
 
@@ -583,16 +587,18 @@ export class PhaserBoard {
       if (!drop || !this.opts.deal) return;
       p.pose.y = -this.W * 0.55;
       p.node.alpha = 0;
+      p.entering = true;
       this.tween({ targets: p.node, alpha: 1, duration: 90, delay: order * 9 });
-      this.tween({ targets: p.pose, y: 0, duration: 230, delay: order * 9, ease: 'Back.easeOut', easeParams: [1.6] });
+      this.tween({ targets: p.pose, y: 0, duration: 230, delay: order * 9, ease: 'Back.easeOut', easeParams: [1.6], onComplete: () => { p.entering = false; } });
       return;
     }
     if (drop) {
       // Battle start: tokens drop onto the board, back rank first.
       p.pose.y = -this.W * 1.4;
       p.node.alpha = 0;
+      p.entering = true;
       this.tween({ targets: p.node, alpha: 1, duration: 150, delay: order * 35 });
-      this.tween({ targets: p.pose, y: 0, duration: 500, delay: order * 35, ease: 'Bounce.easeOut' });
+      this.tween({ targets: p.pose, y: 0, duration: 500, delay: order * 35, ease: 'Bounce.easeOut', onComplete: () => { p.entering = false; } });
     } else {
       // Promotion or a restored piece: a small pop.
       p.pose.setScale(0.4);

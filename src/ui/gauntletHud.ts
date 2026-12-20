@@ -371,7 +371,9 @@ export class GauntletHud {
     const record = outcome.kind === 'record' && run.streak >= best;
     const line = GAUNTLET_LINES[run.companion].end;
     const heading = { record: 'New best!', tie: 'Tied your best!', close: 'So close!', over: 'Run over' }[record ? 'record' : outcome.kind === 'record' ? 'over' : outcome.kind];
-    const count = `<span data-count="${run.streak}">${run.streak}</span> ${run.streak === 1 ? 'puzzle' : 'puzzles'} solved`;
+    const solved = `${run.streak === 1 ? 'puzzle' : 'puzzles'} solved`;
+    // Screen readers get the final number at once; the visible one counts up.
+    const count = `<span class="g-sr">${run.streak} ${solved}</span><span aria-hidden="true"><span data-count="${run.streak}">${run.streak}</span> ${solved}</span>`;
     let standing = '';
     if (record) standing = temporary ? 'Best this session' : run.previousBest ? `<b>+${run.streak - run.previousBest}</b> on your old best (${run.previousBest})` : 'Saved on this device';
     else if (outcome.kind === 'tie') standing = 'One more next time.';

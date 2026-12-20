@@ -60,7 +60,7 @@ canvas.g-dim { filter: saturate(.2) brightness(.7); }
 .g-bar [data-action=style].classic svg { display: none; }
 .gauntlet .sound-toggle[aria-pressed=true] { color: #c3afa1; background: #211b24; }
 .g-game[inert] { visibility: hidden; }
-.g-announce { position: absolute; clip-path: inset(50%); height: 1px; width: 1px; overflow: hidden; }
+.g-announce, .g-sr { position: absolute; clip-path: inset(50%); height: 1px; width: 1px; overflow: hidden; white-space: nowrap; }
 .g-bar {
   display: flex;
   align-items: center;

@@ -41,6 +41,8 @@ export class GauntletScene extends BaseScene {
   private nextRun?: GauntletRun;
   /** The first board of each run deals its pieces in. */
   private dealing = false;
+  /** Keys pressed since the result appeared. Space clicks on release, so a release only counts if its press does. */
+  private freshKeys = new Set<string>();
   private session = 0;
   private holds = new CourseHolds();
   private line: string | null = null;
@@ -75,6 +77,12 @@ export class GauntletScene extends BaseScene {
         this.result(true);
         return;
       }
+      // A held or hurried key must not press through the result before it can be read.
+      if (this.phase === 'result' && (e.repeat || !this.hud.armed)) {
+        e.preventDefault();
+        return;
+      }
+      if (this.phase === 'result') this.freshKeys.add(e.key);
       if (e.key !== 'Escape' || isModalOpen() || this.phase === 'leaving') return;
       if (this.selected) { this.selected = null; this.draw(); }
       else if (this.phase === 'review') this.result();
@@ -83,13 +91,18 @@ export class GauntletScene extends BaseScene {
     };
     // A tap anywhere also skips the reveal.
     const onTap = () => { if (this.phase === 'missed') this.result(true); };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (this.phase === 'result' && !this.freshKeys.has(e.key)) e.preventDefault();
+    };
     document.addEventListener('keydown', onKey);
+    document.addEventListener('keyup', onKeyUp);
     document.addEventListener('pointerdown', onTap);
     this.events.once('shutdown', () => {
       this.cancel();
       this.mood(false);
       this.hud.root.remove();
       document.removeEventListener('keydown', onKey);
+      document.removeEventListener('keyup', onKeyUp);
       document.removeEventListener('pointerdown', onTap);
       closeModal();
     });
@@ -388,6 +401,7 @@ export class GauntletScene extends BaseScene {
     closeModal();
     this.hud.root.inert = false;
     this.phase = 'result';
+    this.freshKeys.clear();
     this.mood(true);
     const outcome = this.hud.finish(this.run, gauntletBest.score, gauntletBest.temporary, this.run.solution()[0]);
     if (first) {

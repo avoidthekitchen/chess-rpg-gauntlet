@@ -1,4 +1,6 @@
 /* The rails are laid out with the board in gauntletLayout. No controls float over play. */
+/* A registered colour lets each opponent's paint blend into the next. */
+@property --paint { syntax: '<color>'; inherits: true; initial-value: #36594d; }
 .gauntlet {
   --brass: #d8a558;
   --shine: #ffe1a2;
@@ -13,7 +15,10 @@
   text-shadow: 0 2px 3px #140e13;
   user-select: none;
   -webkit-user-select: none;
+  transition: --paint .7s ease;
 }
+/* After a miss, the world behind the answer goes grey. The arrow and the HUD stay in colour. */
+canvas.g-dim { filter: saturate(.2) brightness(.7); }
 .gauntlet[data-region="r2"] { --paint: #835331; }
 .gauntlet[data-region="r3"] { --paint: #61416c; }
 .gauntlet[data-region="r4"] { --paint: #853336; }
@@ -55,7 +60,7 @@
 .g-bar [data-action=style].classic svg { display: none; }
 .gauntlet .sound-toggle[aria-pressed=true] { color: #c3afa1; background: #211b24; }
 .g-game[inert] { visibility: hidden; }
-.g-announce { position: absolute; clip-path: inset(50%); height: 1px; width: 1px; overflow: hidden; }
+.g-announce, .g-sr { position: absolute; clip-path: inset(50%); height: 1px; width: 1px; overflow: hidden; white-space: nowrap; }
 .g-bar {
   display: flex;
   align-items: center;
@@ -145,15 +150,17 @@
 .gauntlet:not(.wide)[data-region=finale] .g-enemy h2 { font-size: clamp(16px,4.7vw,24px); white-space: nowrap; }
 .g-enemy h2 span { color: var(--shine); font: 700 .8em var(--sans); }
 .g-gems {
+  --gem-crown: 16px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin: 12px auto 0;
+  margin: 16px auto 0;
   width: 90%;
   height: 12px;
   background: linear-gradient(#fff39e,#f49e31) left / var(--filled) 3px no-repeat,
               linear-gradient(#b78140,#61371d) center/100% 3px no-repeat;
 }
+.g-gems > span { position: relative; }
 .g-gems i {
   display: block;
   width: 11px;
@@ -164,7 +171,47 @@
   box-shadow: inset 2px 2px 2px #0b0812, 0 0 0 2px #291816;
 }
 .g-gems i.lit { background: linear-gradient(135deg,#ffed91,#ed8e1d); border-color: #fff0aa; box-shadow: 0 0 9px #ffa823; }
+/* The crown sits on an upright anchor while the diamond below it lights and turns. */
+.g-crown {
+  position: relative;
+  z-index: 3;
+  display: block;
+  flex: none;
+  color: #ffdf86;
+  filter: drop-shadow(0 1px 2px #260d05);
+  pointer-events: none;
+}
+.g-crown svg { display: block; }
+.g-gems .g-crown {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  translate: -50% -1px;
+}
+.g-gems .g-crown svg { width: var(--gem-crown); height: var(--gem-crown); }
+.g-gems .g-crown + i { border-color: #ffe498; box-shadow: 0 0 0 2px #291816, 0 0 8px #ffae3c99; }
+.g-tag {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: -13px;
+  translate: -50% 0;
+  padding: 3px 11px 4px;
+  border-radius: 99px;
+  background: linear-gradient(#fff0b4,#eaa63c);
+  box-shadow: 0 2px 0 #6b3a17, 0 5px 12px #0007;
+  color: #3a1d0c;
+  font: 800 12px/1.1 var(--sans);
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  text-shadow: none;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+.g-fallen { position: absolute; z-index: 2; object-fit: contain; pointer-events: none; opacity: 0; transform-origin: 50% 92%; }
 .g-scores {
+  --icon: 18px;
   width: 44%;
   display: flex;
   align-items: center;
@@ -179,14 +226,27 @@
   font-style: normal;
   color: #ffdb77;
   opacity: 0;
-  line-height: 18px;
+  line-height: var(--icon);
   white-space: nowrap;
 }
-.g-scores span { display: flex; justify-content: center; align-items: center; gap: 3px; color: var(--shine); }
-.g-scores svg { width: 18px; height: 18px; }
+.g-scores > div > span { display: flex; min-height: var(--icon); justify-content: center; align-items: center; gap: 3px; color: var(--shine); white-space: nowrap; }
+.g-scores svg { width: var(--icon); height: var(--icon); }
+.g-current .g-crown + svg { display: none; }
+.g-scores.won em { left: calc(var(--icon) + 3px); }
 .g-scores b { display: block; font: 700 clamp(32px,8vw,44px)/1 var(--serif); color: #fff3dc; }
 .g-scores b { font-variant-numeric: lining-nums tabular-nums; }
 .g-scores [data-best] { color: var(--shine); }
+.g-scores.won [data-streak] { color: #ffdc7b; }
+.g-scores.won :is(.g-best, [data-best]) { color: #e4c9a1; }
+/* On narrow phones the crown fits beside the number, leaving both labels a full line. */
+@media (max-width: 440px) {
+  .g-scores.won { width: 45%; padding-right: 4px; gap: 4px; }
+  .g-scores.won > div + div { border-left: 1px solid #d6ad672e; padding-left: 4px; }
+  .g-scores.won > div:first-child { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 2px; }
+  .g-scores.won .g-current { display: contents; }
+  .g-scores.won [data-streak-label] { order: -1; flex-basis: 100%; line-height: var(--icon); }
+  .g-scores.won em { left: 0; }
+}
 .wide .g-match {
   flex-direction: column;
   background: radial-gradient(ellipse at 50% 0%, var(--paint), transparent 78%), linear-gradient(#2f2229,var(--varnish));
@@ -205,11 +265,9 @@
 @media (max-height: 650px) {
   .wide:not(.compact) .g-enemy img { bottom: 74px; height: calc(100% - 66px); }
 }
-.wide .g-gems { width: 70%; margin: 18px auto 6px; }
+.wide .g-gems { --gem-crown: 22px; width: 70%; margin: 25px auto 6px; }
 .wide .g-gems i { height: 16px; width: 16px; }
-.wide .g-scores { width: 100%; flex: 1 1 35%; font-size: 16px; padding-top: 8px; }
-.wide .g-scores svg { width: 23px; height: 23px; }
-.wide:not(.compact) .g-scores em { line-height: 23px; }
+.wide .g-scores { --icon: 23px; width: 100%; flex: 1 1 35%; font-size: 16px; padding-top: 8px; }
 .wide .g-scores > div + div { border-left: 1px solid #d6ad672e; }
 .wide .g-scores b { font-size: 55px; }
 .wide.compact .g-match { padding: 0 4% 2%; }
@@ -218,22 +276,32 @@
 .wide.compact .g-enemy > div { padding-left: 32%; }
 .wide.compact .g-enemy h2 { font-size: clamp(19px,3.2vw,25px); }
 .wide.compact[data-region=finale] .g-enemy h2 { font-size: clamp(17px,2.6vw,22px); white-space: nowrap; }
-.wide.compact .g-gems { margin: 12px auto 4px; width: 79%; }
+.wide.compact .g-gems { --gem-crown: 17px; margin: 18px auto 4px; width: 79%; }
 .wide.compact .g-gems i { width: 12px; height: 12px; }
-.wide.compact .g-scores { flex-basis: 46%; font-size: 14px; padding-top: 0; }
+.wide.compact .g-scores { --icon: 18px; flex-basis: 46%; font-size: 14px; padding-top: 0; }
 .wide.compact .g-scores b { font-size: 37px; }
-.wide.compact .g-scores svg { width: 18px; height: 18px; }
 @media (max-height: 320px) {
   .wide.compact .g-enemy img { height: 100%; }
 }
 @media (max-width: 360px) {
   .g-enemy { gap: 0; }
   .g-enemy h2 { font-size: 17px; }
-  .g-scores { font-size: 12px; }
-  .g-scores svg { width: 15px; }
+  .g-scores { --icon: 15px; font-size: 12px; }
   .g-scores em { font-size: 11px; }
 }
 
+/* The answer, drawn over the greyed board in square units: one unit per file. */
+.g-reveal { position: absolute; overflow: visible; pointer-events: none; }
+.g-played path { fill: none; stroke: #ff7c66; stroke-width: .07; stroke-linecap: round; stroke-dasharray: .13 .13; opacity: .95; }
+.g-played .g-x { stroke-dasharray: none; stroke-width: .1; }
+.g-answer-arrow { filter: drop-shadow(0 0 5px #b8ff5c8c); }
+.g-answer-arrow .g-shadow { fill: none; stroke: #13210a; stroke-opacity: .55; stroke-width: .21; stroke-linecap: round; transform: translate(0,.035px); }
+.g-answer-arrow .g-stroke { fill: none; stroke: #a7e851; stroke-width: .15; stroke-linecap: round; }
+.g-answer-arrow :is(.g-head,.g-dot) { fill: #a7e851; stroke: #13210a; stroke-width: .03; stroke-linejoin: round; }
+.g-answer-arrow .g-from { fill: #a7e8511f; stroke: #c4f57f; stroke-width: .05; }
+.g-answer-arrow .g-ring { fill: #a7e85126; stroke: #d6ff8f; stroke-width: .05; }
+.g-turn.missed h2::before { display: none; }
+.g-turn.missed p { color: #d5f2a7; }
 .g-turn { display: flex; gap: 5%; align-items: center; padding: 0 4%; border-width: 1px; }
 .g-turn > div:last-child { flex: 1; }
 .g-friend { flex: none; width: min(26%,var(--portrait-size)); aspect-ratio: 1; }
@@ -331,19 +399,78 @@
 .g-medal .g-companion { border-width: 4px; box-shadow: 0 0 0 4px #32231c,0 5px 18px #150b19; }
 .g-card h2 { font-size: 46px; color: var(--shine); line-height: 1.05; }
 .g-card > strong { font-variant-numeric: lining-nums; font-size: 26px; margin-top: 7px; }
-.g-card .g-best { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 6px; color: var(--shine); font: 600 15px var(--sans); }
-.g-card .g-miss { font: 14px/1.3 var(--sans); margin-top: 18px; color: #efdbc0; }
-.g-card .g-end-line { font-size: 20px; font-style: italic; margin: 4px 0 19px; }
+.g-card .g-standing { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 6px; color: var(--shine); font: 600 15px var(--sans); }
+.g-card .g-standing b { color: #fff6df; font-weight: 800; }
+.g-card.close .g-standing b { color: #ffd06a; }
+.g-card .g-standing svg { width: 18px; height: 18px; }
+/* Six crests on a road: the ones met are lit, the rest wait as silhouettes. */
+.g-trail { position: relative; isolation: isolate; display: flex; justify-content: center; gap: 7px; list-style: none; margin: 16px 0 0; padding: 0; }
+.g-trail::before { content: ''; position: absolute; z-index: -1; left: 12%; right: 12%; top: 50%; height: 2px; background: linear-gradient(90deg,#9e7d51,#5b4431); }
+.g-trail li { position: relative; flex: none; width: 38px; height: 38px; border-radius: 50%; border: 2px solid #5b4431; background: #2b1f27; }
+.g-trail img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.g-trail li.hidden { background: radial-gradient(circle at 50% 35%,#8a6a4e,#47322a); }
+.g-trail li.hidden img { filter: brightness(0); opacity: .7; }
+.g-trail li.seen { border-color: #8c6f4a; }
+.g-trail li.seen img { filter: grayscale(.75) brightness(.7); }
+.g-trail li.met { border-color: var(--brass); }
+.g-trail li.here { border-color: #fff0b5; box-shadow: 0 0 0 2px #2a1b1a, 0 0 14px 2px #ffcf6e99; transform: scale(1.16); }
+.g-trail li.best::after {
+  content: '';
+  position: absolute;
+  left: calc(50% - 7px);
+  top: -11px;
+  width: 14px;
+  height: 9px;
+  background: linear-gradient(#fff3b8,#f0a93a);
+  clip-path: polygon(0 100%,0 22%,26% 58%,50% 0,74% 58%,100% 22%,100% 100%);
+}
+.g-trail li b {
+  position: absolute;
+  left: 50%;
+  bottom: -9px;
+  translate: -50% 0;
+  padding: 1px 4px;
+  border-radius: 6px;
+  background: #a7e851;
+  color: #16240a;
+  font: 800 9px/1.2 var(--sans);
+  letter-spacing: .04em;
+  text-shadow: none;
+  white-space: nowrap;
+}
+.g-trail:has(b) + .g-where { margin-top: 15px; }
+.g-card .g-where { margin-top: 11px; font: 15px/1.3 var(--sans); color: #efdbc0; text-wrap: balance; }
+.g-card .g-where b { color: #fff3dc; }
+.g-card .g-answer { margin-top: 12px; padding: 7px 10px; border-radius: 8px; background: #a7e85114; border: 1px solid #a7e8514d; font: 600 15px/1.3 var(--sans); color: #e7f7d2; }
+.g-card .g-answer span { display: block; margin-bottom: 2px; color: #b6ec72; font: 800 11px/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; }
+.g-card .g-end-line { font-size: 20px; font-style: italic; margin: 10px 0 17px; }
 .g-card button { min-height: 48px; font-size: 16px; }
 .g-card [data-action=again] { font-size: 19px; margin-bottom: 12px; }
 .g-card [data-action=title] { border-color: transparent; box-shadow: none; background: transparent; color: var(--shine); margin-top: 2px; }
 .g-card.new-best { border-color: #ffde8b; box-shadow: 0 0 28px #f5ca6361,0 10px 34px #120c19b8; }
-@media (max-height: 560px) {
+@media (max-height: 700px) {
+  .g-card .g-where { display: none; }
+  .g-card .g-end-line { margin: 6px 0 12px; font-size: 18px; }
+}
+/* Leave room for six crests and a full promotion answer, even on a tie. */
+@media (max-height: 640px), (max-width: 374px) {
   .g-card { padding: 45px 20px 6px; margin: 35px 0 0; }
   .g-medal { width: 76px; height: 76px; left: calc(50% - 38px); top: -38px; }
   .g-card h2 { font-size: 36px; }
-  .g-card .g-miss { margin-top: 12px; }
-  .g-card .g-end-line { margin: 2px 0 13px; font-size: 18px; }
+  .g-trail { margin-top: 12px; gap: 5px; }
+  .g-trail li { width: 32px; height: 32px; }
+}
+@media (max-height: 580px) {
+  .g-card .g-end-line { display: none; }
+  .g-card .g-answer { margin-bottom: 12px; }
+}
+@media (max-height: 535px) and (max-width: 449px) {
+  .g-card { padding: 32px 14px 2px; margin-top: 28px; }
+  .g-medal { width: 60px; height: 60px; left: calc(50% - 30px); top: -30px; }
+  .g-card h2 { font-size: 32px; }
+  .g-card > strong { font-size: 22px; margin-top: 4px; }
+  .g-card .g-answer { padding: 4px 8px; font-size: 14px; }
+  .g-card button { min-height: 44px; }
 }
 @media (max-height: 470px) and (min-width: 450px) {
   .g-result:not([hidden]) { padding-inline: max(56px,env(safe-area-inset-left)) max(56px,env(safe-area-inset-right)); }
@@ -351,14 +478,17 @@
   .g-card > :is(h2, strong, p, .g-medal) { grid-column: 1; justify-self: center; margin: 0; }
   .g-card .g-medal { position: relative; top: auto; left: auto; }
   .g-card h2 { font-size: clamp(28px,6.6vw,36px); }
-  .g-card .g-best { font-size: clamp(12px,2.5vw,15px); }
-  .g-card .g-end-line { margin: 0; font-size: 17px; }
-  .g-card .g-miss { font-size: 13px; margin-top: 4px; }
+  .g-card .g-standing { font-size: clamp(12px,2.5vw,15px); }
+  .g-card .g-trail { margin: 6px 0 4px; gap: 5px; }
+  .g-card .g-trail li { width: 26px; height: 26px; }
+  .g-card .g-trail li b { display: none; }
+  .g-card .g-answer { grid-column: 2; grid-row: 1 / 3; align-self: end; margin: 0 0 4px; padding: 4px 8px; font-size: 13px; }
   .g-card > strong { font-size: 21px; }
   .g-card button { grid-column: 2; padding: 6px; font-size: 14px; }
-  .g-card [data-action=again] { grid-row: 1; font-size: 17px; margin: 0; align-self: end; }
-  .g-card [data-action=solution] { grid-row: 2 / 4; }
-  .g-card [data-action=title] { grid-row: 4 / 6; align-self: start; }
+  .g-card [data-action=again] { grid-row: 3; font-size: 17px; margin: 0; }
+  .g-card [data-action=solution] { grid-row: 4; }
+  .g-card [data-action=title] { grid-row: 5; align-self: start; min-height: 40px; }
+  .g-card:not(:has(.g-answer)) [data-action=again] { grid-row: 1 / 4; align-self: end; }
 }
 @media (max-height: 330px) and (min-width: 450px) {
   .g-card .g-medal { width: 60px; height: 60px; }
@@ -379,20 +509,72 @@
 @media (prefers-reduced-motion:no-preference) {
   .g-turn.cheering .g-companion { animation: g-pop .38s ease-out; }
   .g-turn.cheering p { animation: g-quote .22s ease-out; }
-  .g-match.scored [data-streak], .g-match.record [data-best] { animation: g-pop .32s ease-out; }
-  .g-match.milestone img, .g-card.new-best .g-companion { animation: g-pop .52s ease-out; }
+  .g-match.scored [data-streak] { animation: g-pop .32s ease-out; }
+  .g-match.record [data-streak] { animation-delay: .14s; }
+  .g-card.new-best .g-companion { animation: g-pop .52s .12s ease-out both; }
+  /* Past 25 the Lich King stays: each group of five still lands with a pop. */
+  .g-match.milestone:not(.arriving) .g-enemy img { animation: g-pop .52s ease-out; }
   .g-match.milestone { animation: g-gold .75s ease-out; }
-  .g-match.scored:not(.record) .g-scores > div:first-child span,
-  .g-match.record .g-scores > div:last-child span { animation: g-hide 1.1s both; }
-  .g-match.scored:not(.record) .g-scores > div:first-child em,
-  .g-match.record .g-scores > div:last-child em { animation: g-reward 1.1s both; }
+  .g-match.scored:not(.record) .g-current > :not(.g-crown) { animation: g-hide 1.1s both; }
+  .g-match.scored:not(.record) .g-scores em { animation: g-reward 1.1s both; }
   .g-gems i.lit { animation: g-light .36s ease-out; }
   .g-turn[data-color=w] h2::before { animation: g-white .6s ease-out; }
   .g-turn[data-color=b] h2::before { animation: g-black .6s ease-out; }
   .g-flair i { animation: g-spark .55s ease-out both; }
-  .g-card { animation: g-quote .15s ease-out; }
+  .g-match.record .g-flair i { animation-delay: .2s; }
+  /* The opponent that was beaten topples out; the next drops in and is named. */
+  .g-fallen { animation: g-topple .62s cubic-bezier(.45,0,.8,.3) both; }
+  .g-match.arriving .g-enemy img { animation: g-land .52s .2s cubic-bezier(.3,1.45,.55,1) both; }
+  .g-match.arriving .g-enemy h2 { animation: g-name .42s .3s ease-out both; }
+  .g-match.meeting .g-tag { animation: g-tag 2.6s .42s both; }
+  .g-match:has(.g-gems .g-crown) .g-best { animation: g-fade .12s .06s both; }
+  .g-gems .g-crown::after, .g-current .g-crown::after {
+    content: '';
+    position: absolute;
+    inset: -20% -14% auto auto;
+    width: 70%;
+    aspect-ratio: 1;
+    background: #fffbe1;
+    clip-path: polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);
+    animation: g-glint .26s .2s ease-out both;
+  }
+  .g-current .g-crown::after { animation-delay: .28s; }
+  .g-turn.missed .g-companion { animation: g-no .5s ease-in-out; }
+  /* A miss: the wrong move fades in dashed, then the answer draws itself. */
+  .g-played { animation: g-fade .2s both; }
+  .g-answer-arrow :is(.g-shadow,.g-stroke) { stroke-dasharray: 1; animation: g-draw .42s .14s cubic-bezier(.3,.7,.3,1) both; }
+  .g-answer-arrow :is(.g-dot,.g-from) { animation: g-fade .15s .1s both; }
+  .g-answer-arrow .g-head { transform-box: fill-box; transform-origin: center; animation: g-pop-in .26s .5s cubic-bezier(.3,1.7,.5,1) both; }
+  .g-answer-arrow .g-ring { transform-box: fill-box; transform-origin: center; animation: g-ring 1s .58s ease-out 2 both; }
+  /* The result rises, the heading lands, and the buttons arm last. */
+  .g-result:not([hidden]) { animation: g-fade .25s ease-out both; }
+  .g-card { animation: g-rise .42s cubic-bezier(.2,1.3,.4,1) both; }
+  .g-card h2 { animation: g-stamp .42s .1s cubic-bezier(.2,1.5,.45,1) both; }
+  .g-card button { animation: g-arm .26s .22s ease-out both; }
+  .g-trail li { animation: g-crest .32s calc(.22s + var(--i) * 60ms) ease-out both; }
+  .g-trail li.new { animation: g-unlock .7s calc(.5s + var(--i) * 60ms) cubic-bezier(.3,1.4,.5,1) both; }
+  .g-trail li.new b { animation: g-pop-in .3s calc(.95s + var(--i) * 60ms) cubic-bezier(.3,1.7,.5,1) both; }
   .g-laurel { animation: g-unfurl .46s .12s ease-out both; transform-origin: bottom; }
 }
+@keyframes g-fade { from { opacity: 0; } }
+@keyframes g-topple {
+  0% { opacity: 1; transform: none; filter: grayscale(.4) brightness(.8); }
+  22% { transform: rotate(-7deg) translateY(-4%); }
+  100% { opacity: 0; transform: rotate(40deg) translate(22%,26%); filter: grayscale(1) brightness(.5); }
+}
+@keyframes g-land { from { opacity: 0; transform: translateY(-42%) scale(.86); } 35% { opacity: 1; } }
+@keyframes g-name { from { opacity: 0; transform: translateY(6px); } }
+@keyframes g-tag { 0% { opacity: 0; transform: translateY(7px) scale(.8); } 9%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes g-glint { 0%,100% { opacity: 0; scale: .15; } 42% { opacity: 1; scale: 1.2; } }
+@keyframes g-no { 20% { transform: rotate(-9deg); } 45% { transform: rotate(7deg); } 70% { transform: rotate(-4deg); } }
+@keyframes g-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes g-pop-in { from { opacity: 0; transform: scale(.25); } }
+@keyframes g-ring { 0% { opacity: 0; transform: scale(.55); } 30% { opacity: 1; } 100% { opacity: 0; transform: scale(1.4); } }
+@keyframes g-rise { from { opacity: 0; transform: translateY(22px) scale(.96); } }
+@keyframes g-stamp { from { opacity: 0; transform: scale(1.45); } 60% { opacity: 1; } }
+@keyframes g-arm { from { opacity: 0; transform: translateY(6px); } }
+@keyframes g-crest { from { opacity: 0; transform: scale(.4); } }
+@keyframes g-unlock { 0% { opacity: 0; transform: scale(.3); filter: brightness(0); } 55% { opacity: 1; transform: scale(1.38); filter: brightness(1.7); } }
 @keyframes g-unfurl { from { opacity: 0; scale: .68; } }
 @keyframes g-quote { from { opacity: .25; transform: translateY(4px); } }
 @keyframes g-pop { 0% { transform: scale(.9); } 38% { transform: scale(1.15); } 76% { transform: scale(.98); } }

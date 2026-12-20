@@ -63,6 +63,9 @@ Historical test counts, interrupted runs, and failures remain evidence of those 
 
 | Date | Decision |
 | --- | --- |
+| 2026-12-20 | The [Gauntlet](../gauntlet.md#when-a-run-ends) counts meeting an opponent from the first board. The Bog Goblins crest stays lit after a run with zero solves. A first meeting leaves the high score alone. |
+| 2026-12-20 | The owner chose [Win the Crown](../gauntlet.md#chasing-the-best). This replaces the marker on the gem that ties the best. At a tie, one crown moves to the next empty gem. Beat the record and keep the crown beside the streak, with the old best visible. |
+| 2026-12-20 | The owner asked for six Gauntlet touches: a punchy miss with the answer shown on the board, the gap to the best on the result, an instant Play again, opponent entrances, a crown on the gem that ties the best, and opponent crests on the title. All are presentation only. Chess rules, scoring and bands are unchanged ([details](../gauntlet.md#chasing-the-best)). |
 | 2026-12-19 | The owner chose [the Gauntlet](../gauntlet.md) as an untimed title option with randomized rating bands, brief companion cheers and a local best. This supersedes the earlier campaign unlock. |
 | 2026-12-19 | Use a separate pool of 1,200 published puzzles. Advance every five solves, retain the Lich King after 25, and loop the toughest band. A legal miss ends play. Solution review is optional. |
 | 2026-10-25 | The owner approved the first player-copy cleanup: remove the title's design-rule footnote, rename Journal credits, and simplify flagged interface and lesson passages. Keep attribution, chess positions, progression, and voiced dialogue. |

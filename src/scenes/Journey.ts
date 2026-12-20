@@ -4,13 +4,14 @@ import { COURSE_LESSONS, COURSE_REGIONS, courseLesson, courseRegion } from '../g
 import { DIFFICULTIES, type DifficultyId } from '../game/difficulty';
 import { markIntroSeen, pendingIntro, endingPending, finaleInterludeUnlocked, finalEncounter, journeyComplete, lessonUnlocked, regionUnlocked, type JourneySave } from '../game/journey';
 import { clearJourney, loadJourney, newJourneyForMode, persistJourney } from '../journeySave';
-import { gauntletBest } from '../gauntletSave';
+import { gauntletBest, gauntletCrests } from '../gauntletSave';
+import { OPPONENTS } from '../game/gauntlet';
 import { closeModal, esc, isModalOpen, showModal } from '../ui/overlay';
 import { BaseScene, goTo } from '../ui/screen';
 import { coverImage } from '../ui/widgets';
 import '../ui/journey.css';
 import { chapterIntro, chapterStory, COMPANION_GREETINGS, ENDING_LEAD, finaleInterlude, INTERLUDE_LEAD, journeyEnding } from '../game/courseStory';
-import { courseSpeakerArt, reviewPortraitFile, storyPortraitStyle } from '../ui/courseArt';
+import { courseSpeakerArt, crestFile, reviewPortraitFile, storyPortraitStyle } from '../ui/courseArt';
 import { portraitStyle } from '../ui/portrait';
 import { journeyRoute, journeyTrail } from '../ui/journeyLayout';
 import { previewRegion } from '../journeyPreview';
@@ -217,12 +218,18 @@ export class JourneyScene extends BaseScene {
           detail: this.save ? courseRegion(this.save.currentRegion)?.title ?? 'Story and lessons' : 'Story and lessons' },
         { action: 'gauntlet', title: 'The Gauntlet', art: 'knight', detail: best ? `Best streak · ${best}` : 'How many in a row?' },
       ];
+      // Six opponent crests: lit once reached, dark until then. A newly reached crest pops once.
+      const reached = gauntletCrests.reached(best);
+      const shown = Math.min(gauntletCrests.shown, reached);
+      const crests = `<span id="title-crests" class="title-crests" role="img" aria-label="${reached ? `${reached} of ${OPPONENTS.length} Gauntlet opponents reached` : 'Six Gauntlet opponents to meet'}">${OPPONENTS.map((region, i) =>
+        `<i class="${i < reached ? 'met' : ''} ${i >= shown && i < reached ? 'new' : ''}" style="--i:${i - shown}"><img src="${import.meta.env.BASE_URL}sprites/${crestFile(region)}" alt=""/></i>`).join('')}</span>`;
+      if (reached > shown) gauntletCrests.show(reached);
       this.hud.innerHTML = `<section class="journey-title-scene" aria-label="Pawnshire title screen">${soundToggle()}
         <div class="journey-title-copy"><h1>Pawnshire</h1><p class="journey-title-subtitle">Win back your crown, one puzzle at a time.</p>
           <div class="journey-title-actions">${modes.map(m => `
-            <button class="title-mode ${m.action === 'gauntlet' ? 'title-gauntlet' : 'title-story'}" data-action="${m.action}" aria-label="${m.title}" aria-describedby="mode-${m.action}">
+            <button class="title-mode ${m.action === 'gauntlet' ? 'title-gauntlet' : 'title-story'}" data-action="${m.action}" aria-label="${m.title}" aria-describedby="mode-${m.action}${m.action === 'gauntlet' ? ' title-crests' : ''}">
               <img src="${import.meta.env.BASE_URL}sprites/${m.art}-ally.webp" alt=""/>
-              <span><strong>${m.title}</strong><small id="mode-${m.action}">${esc(m.detail)}</small></span>
+              <span><strong>${m.title}</strong><small id="mode-${m.action}">${esc(m.detail)}</small>${m.action === 'gauntlet' ? crests : ''}</span>
               <svg width="12" height="20" viewBox="0 0 12 20" aria-hidden="true"><path d="m2 2 8 8-8 8" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>
             </button>`).join('')}
           </div>${this.save ? this.btn('new', 'New journey', 'title-reset') : ''}

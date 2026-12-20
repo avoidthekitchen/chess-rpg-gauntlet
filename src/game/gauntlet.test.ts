@@ -2,7 +2,7 @@ import { Chess, type Move } from 'chess.js';
 import { describe, expect, it } from 'vitest';
 import retired from '../../data/retired-puzzle-ids.json';
 import { COURSE_LESSONS } from './curriculum';
-import { GAUNTLET_PUZZLES, GauntletDeck, GauntletRun, gauntletBand } from './gauntlet';
+import { GAUNTLET_PUZZLES, GauntletDeck, GauntletRun, OPPONENTS, gauntletBand, gauntletCrown, gauntletOutcome, opponentArrival, opponentIndex } from './gauntlet';
 import { GAUNTLET_LINES, gauntletCheer } from './gauntletCheers';
 import { playPuzzleTurn, puzzleStart, uciMove } from './puzzle';
 
@@ -195,5 +195,55 @@ describe('Gauntlet runs', () => {
       expect(gauntletCheer(id, 3, 0, cheers[0], () => 0)).not.toBe(cheers[0]);
       for (const line of [...cheers, end, record]) expect(line.split(' ').length).toBeLessThan(8);
     }
+  });
+});
+
+describe('Gauntlet run comparisons', () => {
+  it('leaves the crown with Best on the first run and until the next run ties it', () => {
+    const home = { nextGem: null, won: false, justWon: false };
+    expect(gauntletCrown(0, 0)).toEqual(home);
+    expect(gauntletCrown(1, 0)).toEqual(home);
+    expect(gauntletCrown(25, 0)).toEqual(home);
+    expect(gauntletCrown(0, 8)).toEqual(home);
+    expect(gauntletCrown(7, 8)).toEqual(home);
+  });
+
+  it('crowns the next empty gem at a tie, even as the row resets', () => {
+    for (const [score, nextGem] of [[1, 1], [5, 0], [8, 3], [9, 4], [10, 0], [25, 0], [30, 0], [102, 2]]) {
+      expect(gauntletCrown(score, score)).toEqual({ nextGem, won: false, justWon: false });
+    }
+  });
+
+  it('awards the crown once and keeps it through later solves and opponents', () => {
+    expect(gauntletCrown(9, 8)).toEqual({ nextGem: null, won: true, justWon: true });
+    expect(gauntletCrown(10, 8)).toEqual({ nextGem: null, won: true, justWon: false });
+    expect(gauntletCrown(30, 8)).toEqual({ nextGem: null, won: true, justWon: false });
+    expect(gauntletCrown(5, 4)).toEqual({ nextGem: null, won: true, justWon: true });
+  });
+
+  it('places each streak with an opponent and keeps the Lich King past 25', () => {
+    expect([0, 4, 5, 9, 10, 24, 25, 99].map(opponentIndex)).toEqual([0, 0, 1, 1, 2, 4, 5, 5]);
+    expect(OPPONENTS[opponentIndex(12)]).toBe(gauntletBand(12).region);
+  });
+
+  it('marks arrivals only on an opponent change, even when the best was set well before the King', () => {
+    expect(opponentArrival(0, 0)).toBeNull();
+    expect(opponentArrival(5, 0)).toBe('new');
+    expect(opponentArrival(5, 7)).toBe('returning');
+    expect(opponentArrival(10, 7)).toBe('new');
+    expect(opponentArrival(11, 7)).toBeNull();
+    expect(opponentArrival(25, 6)).toBe('new');
+    expect(opponentArrival(30, 6)).toBeNull();
+    expect(opponentArrival(30, 27)).toBeNull();
+  });
+
+  it('compares a finished run with the best that stood when it began', () => {
+    expect(gauntletOutcome(0, 0)).toEqual({ kind: 'over', gap: 0, reached: 0, bestReached: 0, unlocked: [] });
+    expect(gauntletOutcome(3, 0)).toEqual({ kind: 'record', gap: 0, reached: 0, bestReached: 0, unlocked: [] });
+    expect(gauntletOutcome(12, 4)).toEqual({ kind: 'record', gap: 0, reached: 2, bestReached: 2, unlocked: [1, 2] });
+    expect(gauntletOutcome(8, 8).kind).toBe('tie');
+    expect(gauntletOutcome(9, 11)).toEqual({ kind: 'close', gap: 2, reached: 1, bestReached: 2, unlocked: [] });
+    expect(gauntletOutcome(2, 11)).toMatchObject({ kind: 'over', gap: 9 });
+    expect(gauntletOutcome(0, 1)).toMatchObject({ kind: 'over', gap: 1 });
   });
 });

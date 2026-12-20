@@ -2,7 +2,8 @@ import { Chess } from 'chess.js';
 import { describe, expect, it } from 'vitest';
 import { COURSE_LESSONS } from '../game/curriculum';
 import { courseFoeArt, courseFoeName } from '../game/courseCast';
-import { courseSpeakerArt, reviewPortraitFile, storyPortraitStyle } from './courseArt';
+import { OPPONENTS } from '../game/gauntlet';
+import { courseSpeakerArt, crestFile, reviewPortraitFile, storyPortraitStyle } from './courseArt';
 import { CourseDialogueLog, courseIntro, courseMoveSpeaker, coursePortrait } from './coursePresentation';
 
 describe('chapter and named portrait selection', () => {
@@ -58,5 +59,12 @@ describe('chapter and named portrait selection', () => {
     expect(storyPortraitStyle('General Flint', 'r3')).toBeNull();
     for (const region of ['r2', 'r4']) expect(storyPortraitStyle('Tadwell, the Frog Captain', region)).toContain('tadwell.webp');
     expect(storyPortraitStyle('Sir Hob', 'r4')).toBeNull();
+  });
+});
+
+describe('Gauntlet crests', () => {
+  it('names one head crest per opponent, with the Lich King apart from his wardens', () => {
+    const files = OPPONENTS.map(crestFile);
+    expect(files).toEqual(['crest-bog.webp', 'crest-bandit.webp', 'crest-cult.webp', 'crest-legion.webp', 'crest-warden.webp', 'crest-lich.webp']);
   });
 });

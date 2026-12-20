@@ -1,5 +1,5 @@
 import type { StarterType } from './companions';
-import { STAGE_LENGTH } from './gauntlet';
+import { gauntletCrown, STAGE_LENGTH } from './gauntlet';
 
 // Short, complete phrases from each companion's own recorded performances.
 export const GAUNTLET_LINES = {
@@ -23,7 +23,7 @@ export const GAUNTLET_LINES = {
 /** At most one cheer per solve. The first ever run sets the mark to beat. */
 export function gauntletCheer(companion: StarterType, streak: number, previousBest: number, last = '', random = Math.random) {
   const lines = GAUNTLET_LINES[companion];
-  if (previousBest > 0 && streak === previousBest + 1) return lines.record;
+  if (gauntletCrown(streak, previousBest).justWon) return lines.record;
   if (streak < 1 || (streak !== 3 && streak % STAGE_LENGTH !== 0)) return null;
   const choices = lines.cheers.filter(line => line !== last);
   return choices[Math.floor(random() * choices.length)];

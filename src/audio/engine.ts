@@ -19,6 +19,8 @@ const base = () => `${import.meta.env.BASE_URL}audio/`;
 
 /** Music under speech drops by about 8 dB, ambience by 5 dB; stingers take music lower still. */
 const DUCK = { music: 0.4, ambience: 0.55, stinger: 0.25 };
+/** Low-pass cutoffs in hertz: wide open, and muffled after a run ends. */
+const MUFFLE = { open: 20000, closed: 650 };
 /** Seconds: track changes, first fade-in, ambience bed crossfades, and the pause before music returns after speech. */
 const FADE = { out: 1.2, in: 2.2, bed: 3, unduck: 0.6 };
 /** Decoded voices and scattered ambience kept in memory; effects are always kept. */
@@ -73,6 +75,8 @@ class AudioEngine {
   private master: GainNode | null = null;
   private bus = {} as Record<AudioChannel, GainNode>;
   private duck = {} as Record<'music' | 'ambience', GainNode>;
+  /** A low-pass on music and ambience: the world goes muffled for a moment, like hearing it through a door. */
+  private muffler: BiquadFilterNode | null = null;
   private kept = new Map<string, Promise<AudioBuffer | null>>();
   private recent = new Map<string, Promise<AudioBuffer | null>>();
   private lastVariant = new Map<string, number>();
@@ -114,8 +118,13 @@ class AudioEngine {
     for (const channel of AUDIO_CHANNELS) this.bus[channel] = ctx.createGain();
     this.duck.music = ctx.createGain();
     this.duck.ambience = ctx.createGain();
-    this.bus.music.connect(this.duck.music).connect(this.master);
-    this.bus.ambience.connect(this.duck.ambience).connect(this.master);
+    this.muffler = ctx.createBiquadFilter();
+    this.muffler.type = 'lowpass';
+    this.muffler.frequency.value = MUFFLE.open;
+    this.muffler.Q.value = 0.5;
+    this.muffler.connect(this.master);
+    this.bus.music.connect(this.duck.music).connect(this.muffler);
+    this.bus.ambience.connect(this.duck.ambience).connect(this.muffler);
     this.bus.effects.connect(this.master);
     this.bus.voices.connect(this.master);
     this.musicSlots = this.slots(2, 'music');
@@ -545,6 +554,12 @@ class AudioEngine {
     const sleep = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
     while (!stopped() && document.hidden) await sleep(250);
     for (let i = 0; i < 8 && !stopped() && !this.running; i++) await sleep(125);
+  }
+
+  /** Muffles music and ambience quickly, or opens them up again more gently. Effects and voices stay clear. */
+  muffle(on: boolean) {
+    if (!this.ctx || !this.muffler) return;
+    this.glide(this.muffler.frequency, on ? MUFFLE.closed : MUFFLE.open, 0, on ? 0.08 : 0.25);
   }
 
   private duckFor(level: number) {

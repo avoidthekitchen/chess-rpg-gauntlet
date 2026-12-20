@@ -83,6 +83,8 @@ interface PieceNode {
   /** Squash, stretch, lift and tilt happen here, pivoting on the base. */
   pose: Phaser.GameObjects.Container;
   body: Phaser.GameObjects.Image | Phaser.GameObjects.Text;
+  /** Still dropping onto the board, so the selection lift must not take over its pose. */
+  entering?: boolean;
 }
 
 type Point = { x: number; y: number };
@@ -97,6 +99,8 @@ export interface BoardOptions {
   quick?: boolean;
   /** Drop the pieces onto the board when they first appear. */
   intro: boolean;
+  /** With quick: a fast deal for a new run's first board. Pieces land in a quarter second, back rank first. */
+  deal?: boolean;
   /** Draw Black at the bottom (for puzzles where you play Black). */
   flipped?: boolean;
   /** The color drawn as your army. Defaults to White. */
@@ -242,6 +246,34 @@ export class PhaserBoard {
 
   private sound(kind: BoardSound['kind'], square: Square, piece: PieceSymbol) {
     if (!this.destroyed) this.opts.onSound?.({ kind, square, piece });
+  }
+
+  /**
+   * A wrong move: the piece blushes red and shudders, and the board takes one small jolt.
+   * Resolves when the shudder ends. Reduced motion keeps everything still.
+   */
+  miss(sq: Square): Promise<void> {
+    const p = this.pieces.get(sq);
+    if (this.destroyed || this.reduced || !p) return Promise.resolve();
+    p.body.setTint(0xff6b55).setTintMode(Phaser.TintModes.FILL);
+    p.body.alpha = 0.92;
+    this.after(110, () => {
+      if (this.destroyed || !p.node.active) return;
+      p.body.setTint(0xff9d8a).setTintMode(Phaser.TintModes.MULTIPLY);
+      p.body.alpha = 1;
+    });
+    this.shake(4);
+    this.dust(this.ground(sq), 5, 0.8);
+    const shudder = new Promise<void>(resolve => {
+      const swing = 0.16;
+      this.scene.tweens.chain({
+        targets: p.pose,
+        tweens: [-1, 1, -0.65, 0.4, 0].map((k, i) => ({ rotation: k * swing, duration: i ? 70 : 45, ease: 'Sine.easeInOut' })),
+        onComplete: () => resolve(),
+      });
+    });
+    // A rebuild kills tweens without completing them. Never let the miss wait on one.
+    return Promise.race([shudder, sleep(500)]).then(() => {});
   }
 
   /** A quick shimmer for Rewind. */
@@ -463,7 +495,7 @@ export class PhaserBoard {
       this.setGlow(p, kind);
       const lift = v.selected === p.square ? -this.W * 0.1 : 0;
       if (this.reduced) p.pose.y = lift;
-      else if (p.pose.y !== lift) this.tween({ targets: p.pose, y: lift, duration: 120, ease: 'Cubic.easeOut' });
+      else if (p.pose.y !== lift && !p.entering) this.tween({ targets: p.pose, y: lift, duration: 120, ease: 'Cubic.easeOut' });
     }
   }
 
@@ -550,13 +582,23 @@ export class PhaserBoard {
   }
 
   private appear(p: PieceNode, order: number, drop: boolean) {
-    if (this.reduced || this.opts.quick) return;
+    if (this.reduced) return;
+    if (this.opts.quick) {
+      if (!drop || !this.opts.deal) return;
+      p.pose.y = -this.W * 0.55;
+      p.node.alpha = 0;
+      p.entering = true;
+      this.tween({ targets: p.node, alpha: 1, duration: 90, delay: order * 9 });
+      this.tween({ targets: p.pose, y: 0, duration: 230, delay: order * 9, ease: 'Back.easeOut', easeParams: [1.6], onComplete: () => { p.entering = false; } });
+      return;
+    }
     if (drop) {
       // Battle start: tokens drop onto the board, back rank first.
       p.pose.y = -this.W * 1.4;
       p.node.alpha = 0;
+      p.entering = true;
       this.tween({ targets: p.node, alpha: 1, duration: 150, delay: order * 35 });
-      this.tween({ targets: p.pose, y: 0, duration: 500, delay: order * 35, ease: 'Bounce.easeOut' });
+      this.tween({ targets: p.pose, y: 0, duration: 500, delay: order * 35, ease: 'Bounce.easeOut', onComplete: () => { p.entering = false; } });
     } else {
       // Promotion or a restored piece: a small pop.
       p.pose.setScale(0.4);

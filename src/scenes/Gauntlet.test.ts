@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { audio } from '../audio/engine';
+import { GAUNTLET_PUZZLES } from '../game/gauntlet';
 import { GAUNTLET_LINES } from '../game/gauntletCheers';
+import { puzzleStart } from '../game/puzzle';
+import { gauntletBest } from '../gauntletSave';
 import { GauntletScene } from './Gauntlet';
 
 vi.mock('phaser', () => ({ default: { Scene: class {} } }));
@@ -32,6 +35,51 @@ describe('Gauntlet companion audio', () => {
     const prefetch = vi.spyOn(audio, 'prefetch');
     start();
     expect(prefetch).toHaveBeenCalledExactlyOnceWith([...cheers, record, end].map(line => ({ role: 'ollie', line })));
+  });
+
+  function solve(streak: number, previousBest: number) {
+    const { scene } = start();
+    const puzzle = GAUNTLET_PUZZLES.find(p => p.moves.length === 2 && p.moves[1].length === 4)!;
+    const { fen, solver } = puzzleStart(puzzle);
+    const run = scene['run'];
+    Object.assign(run, { puzzle, fen, solver, streak, previousBest });
+    Object.assign(scene, { animate: async () => {}, requestLayout() {} });
+    Object.assign(scene['hud'], { solved: vi.fn() });
+    const save = vi.spyOn(gauntletBest, 'record').mockImplementation(() => {});
+    vi.spyOn(gauntletBest, 'score', 'get').mockReturnValue(Math.max(streak + 1, previousBest));
+    const sound = vi.spyOn(audio, 'sfx').mockImplementation(() => {});
+    vi.spyOn(audio, 'speak').mockResolvedValue(false);
+
+    const turn = scene['attempt'](puzzle.moves[1]);
+    return { scene, run, save, sound, turn };
+  }
+
+  it('wins the crown on a fifth solve with one scoring note and the usual 140 ms hold', async () => {
+    const { scene, run, save, sound, turn } = solve(4, 4);
+    expect(save).toHaveBeenCalledExactlyOnceWith(5);
+    await vi.advanceTimersByTimeAsync(139);
+    expect(run.status).toBe('cleared');
+    expect(scene['hud'].solved).toHaveBeenCalledExactlyOnceWith(run, 5, true, expect.any(Boolean));
+    expect(sound).toHaveBeenCalledExactlyOnceWith('star', expect.objectContaining({ rate: 2 }));
+    await vi.advanceTimersByTimeAsync(1);
+    expect(run.status).toBe('solving');
+    await turn;
+    expect(run.previousBest).toBe(4);
+    expect(scene['line']).toBe(record);
+    scene['cancel']();
+  });
+
+  it.each([
+    { score: 25, best: 6, entrance: ['fly', 'stomp-land', 'promote'] },
+    { score: 25, best: 27, entrance: ['fly', 'stomp-land'] },
+    { score: 30, best: 6, entrance: [] },
+    { score: 35, best: 6, entrance: [] },
+  ])('plays the fifth-solve cue at $score and an entrance only when the opponent changes (best $best)', async ({ score, best, entrance }) => {
+    const { scene, sound, turn } = solve(score - 1, best);
+    await vi.advanceTimersByTimeAsync(140);
+    await turn;
+    expect(sound.mock.calls.map(([name]) => name)).toEqual(['star', 'sting-wave', ...entrance]);
+    scene['cancel']();
   });
 
   it('restores the caption when a slow recording starts without cancelling the download', async () => {
@@ -96,5 +144,78 @@ describe('Gauntlet companion audio', () => {
     await pending;
     expect(turn).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('Gauntlet retries', () => {
+  beforeEach(() => {
+    vi.stubGlobal('window', globalThis);
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem() {} });
+    vi.spyOn(audio, 'setScape').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  const scene = (companion?: 'n' | 'b' | 'r') => {
+    const s = new GauntletScene();
+    Object.assign(s, { chosen: companion, hud: { root: {}, showGame() {}, position() {}, turn() {}, finish: () => ({ kind: 'over', unlocked: [] }), clearReveal() {} } });
+    s['startRun']();
+    return s;
+  };
+
+  it('keeps the first companion for the whole visit when no journey chose one', () => {
+    const s = scene();
+    const first = s['run'].companion;
+    for (let i = 0; i < 6; i++) s['startRun']();
+    expect(s['run'].companion).toBe(first);
+  });
+
+  it('deals the next run while the result shows, and Play again uses it at once', () => {
+    const s = scene('n');
+    s['run'].status = 'over';
+    vi.spyOn(audio, 'speak').mockResolvedValue(false);
+    s['result']();
+    const ready = s['nextRun'];
+    expect(ready).toBeDefined();
+    s['startRun']();
+    expect(s['run']).toBe(ready);
+    expect(s['nextRun']).toBeUndefined();
+  });
+
+  it('never reuses a deal that carries a best older than the saved one', () => {
+    const s = scene('r');
+    s['run'].status = 'over';
+    vi.spyOn(audio, 'speak').mockResolvedValue(false);
+    s['result']();
+    const stale = s['nextRun']!;
+    vi.stubGlobal('localStorage', { getItem: () => '9', setItem() {} });
+    s['startRun']();
+    expect(s['run']).not.toBe(stale);
+    expect(s['run'].previousBest).toBe(9);
+  });
+
+  it('never brings a run dealt for one companion to a visit with another', () => {
+    const s = scene('n');
+    s['run'].status = 'over';
+    vi.spyOn(audio, 'speak').mockResolvedValue(false);
+    s['result']();
+    expect(s['nextRun']!.companion).toBe('n');
+    s['chosen'] = 'b';
+    s['startRun']();
+    expect(s['run'].companion).toBe('b');
+  });
+
+  it('opens the music again on every way out of a missed run', () => {
+    const muffle = vi.spyOn(audio, 'muffle');
+    const s = scene('b');
+    expect(muffle).toHaveBeenLastCalledWith(false);
+    s['run'].status = 'over';
+    vi.spyOn(audio, 'speak').mockResolvedValue(false);
+    s['result']();
+    expect(muffle).toHaveBeenLastCalledWith(true);
+    s['startRun']();
+    expect(muffle).toHaveBeenLastCalledWith(false);
   });
 });

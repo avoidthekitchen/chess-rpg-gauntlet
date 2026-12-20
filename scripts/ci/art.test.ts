@@ -1,6 +1,8 @@
 import { existsSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { COURSE_CAST } from '../../src/game/courseCast';
+import { OPPONENTS } from '../../src/game/gauntlet';
+import { crestFile } from '../../src/ui/courseArt';
 import { CHARACTER_PORTRAITS } from '../../src/ui/speaker';
 
 describe('shipped chapter art', () => {
@@ -18,6 +20,14 @@ describe('shipped chapter art', () => {
     }
     for (const character of CHARACTER_PORTRAITS) {
       expect(existsSync(new URL(`../../public/sprites/${character}.webp`, import.meta.url)), character).toBe(true);
+    }
+  });
+
+  it('ships a small head crest for every Gauntlet opponent', () => {
+    for (const file of OPPONENTS.map(crestFile)) {
+      const url = new URL(`../../public/sprites/${file}`, import.meta.url);
+      expect(existsSync(url), file).toBe(true);
+      expect(statSync(url).size, file).toBeLessThanOrEqual(12 * 1024);
     }
   });
 

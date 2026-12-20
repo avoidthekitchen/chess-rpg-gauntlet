@@ -92,8 +92,12 @@ A future unfinished set must retain faction plus chess-role labels until its art
 | Lesson | Introduction, optional worked example, then published practice positions |
 | Mixed review | Fresh positions on taught ideas, without theme prompts |
 | The Gauntlet | Untimed puzzle run available immediately from the title |
+| Crest | A small head of a Gauntlet opponent, lit once a run has reached it |
+| New challenger | The tag shown the first time a run gets past the opponent that ended your best run |
 | Streak | Number of whole puzzles solved in the current run |
 | Best | Highest streak saved on this device |
+| Best tied | The current streak matches the best at the start of the run. One more solve wins the crown. |
+| Old best | The score you beat in this run |
 | Journal | Revisit learned ideas and worked examples |
 | Star | Saved completion, no-miss, or no-hint achievement; not currency |
 | Refresher | Planned return to an earlier skill, independent of gold or bounties |

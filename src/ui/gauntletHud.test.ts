@@ -1,6 +1,35 @@
 import { Chess } from 'chess.js';
 import { describe, expect, it } from 'vitest';
-import { describeMove } from './gauntletHud';
+import { describeMove, turnPrompt } from './gauntletHud';
+
+describe('Gauntlet reply announcements', () => {
+  it('identifies both squares so a player can follow the reply without moving focus', () => {
+    const board = new Chess('4r1k1/5p2/5P2/1p4P1/7p/1pr5/3R2K1/1B6 b - - 1 44');
+    board.move('e8e3');
+    board.move('d2d8');
+    const reply = board.move('e3e8');
+    const run = { solver: board.turn(), step: 1, streak: 3 };
+    expect(turnPrompt(run, false, 'Well observed.', reply)).toEqual({
+      label: 'White to move', message: 'Well observed.', announcement: 'Black rook from e3 to e8. White to move.',
+    });
+    expect(turnPrompt(run, false, null, 'caption')).toEqual({
+      label: 'White to move', message: 'Good move. Keep going!', announcement: null,
+    });
+    expect(describeMove(reply)).toBe('Black rook to e8.');
+  });
+
+  it('announces the streak and the opening rule on a fresh puzzle, including checks', () => {
+    const run = { solver: 'b' as const, step: 0, streak: 0 };
+    expect(turnPrompt(run, true, null, 'puzzle').announcement).toBe('Streak 0. Black in check! Find the best move. One miss ends the run.');
+  });
+
+  it('names captures, checks and the castling king’s route', () => {
+    const board = new Chess('4k3/8/8/8/8/8/4p3/4R1K1 w - - 0 1');
+    expect(describeMove(board.move('e1e2'), 'reply')).toBe('White rook from e1 takes pawn on e2. Check!');
+    const castle = new Chess('r3k3/8/8/8/8/8/8/6K1 b q - 0 1');
+    expect(describeMove(castle.move('e8c8'), 'reply')).toBe('Black castles queenside, king from e8 to c8.');
+  });
+});
 
 describe('Gauntlet solution captions', () => {
   it('names the moving side and the captured piece and reports a mate only when it happens', () => {

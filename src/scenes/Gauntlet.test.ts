@@ -34,18 +34,37 @@ describe('Gauntlet companion audio', () => {
     expect(prefetch).toHaveBeenCalledExactlyOnceWith([...cheers, record, end].map(line => ({ role: 'ollie', line })));
   });
 
-  it('lets a slow recording finish before clearing its caption', async () => {
+  it('restores the caption when a slow recording starts without cancelling the download', async () => {
     const { scene, turn } = start();
     const hush = vi.spyOn(audio, 'hush');
+    let play!: () => void;
     let finish!: () => void;
-    vi.spyOn(audio, 'speak').mockReturnValue(new Promise(resolve => { finish = () => resolve(true); }));
+    vi.spyOn(audio, 'speak').mockImplementation((_role, _line, onStart) => new Promise(resolve => {
+      play = () => onStart?.(1.5);
+      finish = () => resolve(true);
+    }));
     const pending = scene['cheer'](record);
+    expect(scene['line']).toBe(record);
     await vi.advanceTimersByTimeAsync(3000);
     expect(hush).not.toHaveBeenCalled();
+    expect(scene['line']).toBeNull();
+    play();
     expect(scene['line']).toBe(record);
-    expect(turn).not.toHaveBeenCalled();
     finish();
     await pending;
+    expect(scene['line']).toBeNull();
+    expect(turn.mock.calls.map(call => call.slice(2))).toEqual([[null, 'caption'], [record, 'caption'], [null, 'caption']]);
+  });
+
+  it('keeps a playing line visible until its last word', async () => {
+    const { scene, turn } = start();
+    vi.spyOn(audio, 'speaking', 'get').mockReturnValue(true);
+    vi.spyOn(audio, 'speak').mockImplementation(() => new Promise(resolve => setTimeout(() => resolve(true), 2500)));
+    void scene['cheer'](cheers[2]);
+    await vi.advanceTimersByTimeAsync(2400);
+    expect(scene['line']).toBe(cheers[2]);
+    expect(turn).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(100);
     expect(scene['line']).toBeNull();
     expect(turn).toHaveBeenCalledOnce();
   });

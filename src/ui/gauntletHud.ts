@@ -28,14 +28,32 @@ const laurel = `<svg viewBox="0 0 50 80" width="50" height="80" aria-hidden="tru
 </svg>`;
 const whiteOrBlack = (color: Color) => color === 'w' ? 'White' : 'Black';
 
-export function describeMove(m: Move) {
+export type TurnUpdate = 'puzzle' | 'caption' | Move;
+
+export function describeMove(m: Move, mode: 'review' | 'reply' = 'review') {
   const side = whiteOrBlack(m.color);
+  const piece = `${side} ${pieceName(m.piece)}${mode === 'reply' ? ' from ' + m.from : ''}`;
   const ending = m.san.endsWith('#') ? '. Checkmate!' : m.san.endsWith('+') ? '. Check!' : '.';
-  if (m.isKingsideCastle() || m.isQueensideCastle()) return `${side} castles ${m.isKingsideCastle() ? 'kingside' : 'queenside'}${ending}`;
-  if (m.isEnPassant()) return `${side} pawn takes en passant on ${m.to}${ending}`;
+  if (m.isKingsideCastle() || m.isQueensideCastle()) {
+    const castle = `${side} castles ${m.isKingsideCastle() ? 'kingside' : 'queenside'}`;
+    return castle + (mode === 'reply' ? `, king from ${m.from} to ${m.to}` : '') + ending;
+  }
+  if (m.isEnPassant()) return `${piece} takes en passant on ${m.to}${ending}`;
   const move = m.captured ? `takes ${pieceName(m.captured)} on` : 'to';
   const promotion = m.promotion ? `, promotes to ${pieceName(m.promotion)}` : '';
-  return `${side} ${pieceName(m.piece)} ${move} ${m.to}${promotion}${ending}`;
+  return `${piece} ${move} ${m.to}${promotion}${ending}`;
+}
+
+/** The keyboard cursor stays on the player's square. Announce the reply once,
+ * even during a cheer, and leave it intact when the caption clears. */
+export function turnPrompt(run: Pick<GauntletRun, 'solver' | 'step' | 'streak'>, check: boolean, line: string | null, update: TurnUpdate) {
+  const side = whiteOrBlack(run.solver);
+  const label = side + (check ? ' in check!' : ' to move');
+  const message = line ?? (run.step ? 'Good move. Keep going!' : run.streak ? 'Find the best move.' : 'Find the best move. One miss ends the run.');
+  let announcement: string | null = null;
+  if (update === 'puzzle') announcement = `Streak ${run.streak}. ${label}${check ? '' : '.'} ${message}`;
+  else if (update !== 'caption') announcement = `${describeMove(update, 'reply')} ${side} to move.`;
+  return { label, message, announcement };
 }
 
 function companion(starter: StarterType) {
@@ -207,17 +225,16 @@ export class GauntletHud {
     match.classList.toggle('record', record);
   }
 
-  turn(run: GauntletRun, check: boolean, line: string | null) {
+  turn(run: GauntletRun, check: boolean, line: string | null, update: TurnUpdate) {
     const turn = this.get('.g-turn');
-    const label = whiteOrBlack(run.solver) + (check ? ' in check!' : ' to move');
-    const message = line ?? (run.step ? 'Good move. Keep going!' : run.streak ? 'Find the best move.' : 'Find the best move. One miss ends the run.');
+    const { label, message, announcement } = turnPrompt(run, check, line, update);
     turn.dataset.color = run.solver;
     turn.classList.toggle('cheering', !!line);
     turn.querySelector('h2')!.textContent = label;
     turn.querySelector('p')!.textContent = line ? `“${line}”` : message;
     if (line) turn.setAttribute('data-voice', COMPANION_VOICES[run.companion] + ':' + voiceKey(COMPANION_VOICES[run.companion], line));
     else turn.removeAttribute('data-voice');
-    this.announce(`Streak ${run.streak}. ${label}. ${message}`);
+    if (announcement) this.announce(announcement);
   }
 
   showGame(review = false) {

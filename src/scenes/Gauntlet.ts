@@ -13,7 +13,7 @@ import { gauntletBest } from '../gauntletSave';
 import { store } from '../store';
 import { loadTokensWhilePlaying } from '../ui/boardTokens';
 import { CourseHolds } from '../ui/coursePresentation';
-import { GauntletHud } from '../ui/gauntletHud';
+import { GauntletHud, type TurnUpdate } from '../ui/gauntletHud';
 import { gauntletLayout } from '../ui/gauntletLayout';
 import { closeModal, isModalOpen, showModal } from '../ui/overlay';
 import { PhaserBoard, type BoardSound, type PieceStyle } from '../ui/phaserBoard';
@@ -109,7 +109,7 @@ export class GauntletScene extends BaseScene {
     this.region = gauntletBand(this.run.streak).region;
     audio.setScape(soundscape('review', this.region));
     this.hud.position(this.run, this.region, gauntletBest.score);
-    this.turn();
+    this.turn('puzzle');
   }
 
   protected canRebuild() { return !this.busy; }
@@ -163,7 +163,9 @@ export class GauntletScene extends BaseScene {
     this.hud.board(this.chess, this.run.solver, this.selected, targets);
   }
 
-  private turn() { this.hud.turn(this.run, this.chess.inCheck(), this.line); }
+  private turn(update: TurnUpdate) {
+    this.hud.turn(this.run, this.chess.inCheck(), this.line, update);
+  }
 
   private action(action: string) {
     if (this.phase === 'leaving') return;
@@ -259,7 +261,7 @@ export class GauntletScene extends BaseScene {
       if (token !== this.session) return;
       this.busy = false;
       this.flushLayout();
-      this.turn();
+      this.turn(turn.reply);
       return;
     }
 
@@ -284,11 +286,19 @@ export class GauntletScene extends BaseScene {
     this.previousCheer = this.line = line;
     const token = this.session;
     const id = ++this.cheerId;
-    // The caption waits for both reading time and the last word. The board waits for neither.
-    await Promise.all([this.holds.wait(2200), audio.speak(COMPANION_VOICES[this.run.companion], line)]);
+    const caption = (text: string | null) => {
+      if (token !== this.session || id !== this.cheerId || this.line === text) return;
+      this.line = text;
+      if (!this.busy) this.turn('caption');
+    };
+    // A stalled download must not cover the next prompt. If the voice starts
+    // late, bring the caption back for the recording without announcing it twice.
+    const speech = audio.speak(COMPANION_VOICES[this.run.companion], line, () => caption(line));
+    await this.holds.wait(2200);
     if (token !== this.session || id !== this.cheerId) return;
-    this.line = null;
-    if (!this.busy) this.turn();
+    if (!audio.speaking) caption(null);
+    await speech;
+    caption(null);
   }
 
   private boardSound({ kind, square, piece }: BoardSound) {

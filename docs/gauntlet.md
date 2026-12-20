@@ -13,7 +13,8 @@ Find the best move and keep solving. Take as long as you like.
 
 - Your pieces start at the bottom. The prompt names your colour. Two gold squares show the opponent’s last move.
 - Tap a piece, then a destination. You can also move with the arrow keys and select with Enter or Space.
-- A correct move may bring a reply. Finish the whole puzzle to earn one point.
+- A correct move may bring a reply. The board announces the opposing piece and its move to screen readers.
+- Finish the whole puzzle to earn one point.
 - An illegal move or cancelled promotion costs nothing. A legal move outside the solution ends the run.
 - If the published move gives checkmate, any immediate checkmate counts.
 - **Play again** starts a fresh run. **Show me the solution** demonstrates the remaining moves from the missed decision.

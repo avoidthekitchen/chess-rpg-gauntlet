@@ -33,7 +33,8 @@ Our pieces stay quiet on routine moves. Players read the lesson panel at their o
 
 In the Gauntlet, a rising chime marks each solve. Every fifth adds a short flourish.
 One companion speaks at a time, with a single line beside the board. A new puzzle never waits for the voice.
-When voices are on, each run preloads its companion’s clips. A cheer stays visible for at least 2.2 seconds and through the last word.
+When voices are on, each run preloads its companion’s clips. The caption appears immediately and stays for 2.2 seconds or until playback finishes.
+If the clip is still loading after 2.2 seconds, the prompt returns. The caption reappears when the companion speaks.
 Switching to the solution or leaving stops the recording.
 
 - **Casting** lives in [audio/voices.json](../../audio/voices.json): one voice and one acting note per role, so a character sounds the same in every line.

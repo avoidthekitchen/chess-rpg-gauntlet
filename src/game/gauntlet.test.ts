@@ -2,7 +2,7 @@ import { Chess, type Move } from 'chess.js';
 import { describe, expect, it } from 'vitest';
 import retired from '../../data/retired-puzzle-ids.json';
 import { COURSE_LESSONS } from './curriculum';
-import { GAUNTLET_PUZZLES, GauntletDeck, GauntletRun, OPPONENTS, bestGem, firstMeeting, gauntletBand, gauntletOutcome, opponentIndex } from './gauntlet';
+import { GAUNTLET_PUZZLES, GauntletDeck, GauntletRun, OPPONENTS, firstMeeting, gauntletBand, gauntletCrown, gauntletOutcome, opponentIndex } from './gauntlet';
 import { GAUNTLET_LINES, gauntletCheer } from './gauntletCheers';
 import { playPuzzleTurn, puzzleStart, uciMove } from './puzzle';
 
@@ -199,17 +199,26 @@ describe('Gauntlet runs', () => {
 });
 
 describe('Gauntlet run comparisons', () => {
-  it('marks the gem that ties the best only inside its own group and until the best is beaten', () => {
-    expect(bestGem(0, 0)).toBeNull();
-    expect(bestGem(0, 3)).toBe(2);
-    expect(bestGem(3, 3)).toBe(2);
-    expect(bestGem(4, 3)).toBeNull();
-    expect(bestGem(2, 8)).toBeNull();
-    expect(bestGem(5, 8)).toBe(2);
-    expect(bestGem(9, 10)).toBe(4);
-    expect(bestGem(10, 10)).toBeNull();
-    expect(bestGem(0, 5)).toBe(4);
-    expect(bestGem(5, 5)).toBeNull();
+  it('leaves the crown with Best on the first run and until the next run ties it', () => {
+    const home = { nextGem: null, won: false, justWon: false };
+    expect(gauntletCrown(0, 0)).toEqual(home);
+    expect(gauntletCrown(1, 0)).toEqual(home);
+    expect(gauntletCrown(25, 0)).toEqual(home);
+    expect(gauntletCrown(0, 8)).toEqual(home);
+    expect(gauntletCrown(7, 8)).toEqual(home);
+  });
+
+  it('crowns the next empty gem at a tie, even as the row resets', () => {
+    for (const [score, nextGem] of [[1, 1], [5, 0], [8, 3], [9, 4], [10, 0], [25, 0], [30, 0], [102, 2]]) {
+      expect(gauntletCrown(score, score)).toEqual({ nextGem, won: false, justWon: false });
+    }
+  });
+
+  it('awards the crown once and keeps it through later solves and opponents', () => {
+    expect(gauntletCrown(9, 8)).toEqual({ nextGem: null, won: true, justWon: true });
+    expect(gauntletCrown(10, 8)).toEqual({ nextGem: null, won: true, justWon: false });
+    expect(gauntletCrown(30, 8)).toEqual({ nextGem: null, won: true, justWon: false });
+    expect(gauntletCrown(5, 4)).toEqual({ nextGem: null, won: true, justWon: true });
   });
 
   it('places each streak with an opponent and keeps the Lich King past 25', () => {

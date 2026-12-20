@@ -12,14 +12,15 @@ export type Opponent = (typeof OPPONENTS)[number];
 /** The opponent faced at this streak, as a position in OPPONENTS. */
 export const opponentIndex = (streak: number) => Math.min(Math.floor(Math.max(0, streak) / STAGE_LENGTH), OPPONENTS.length - 1);
 
-/**
- * The gem in the current group of five that would tie the best, while it is still ahead or just tied.
- * Null once the best is beaten, before any best exists, or when the best lies in another group.
- */
-export function bestGem(streak: number, best: number): number | null {
-  const start = Math.floor(streak / STAGE_LENGTH) * STAGE_LENGTH;
-  if (best <= 0 || streak > best || best <= start || best > start + STAGE_LENGTH) return null;
-  return best - start - 1;
+/** A first run sets the mark. On a tie the next puzzle can win the crown,
+ * including the first puzzle of a new group. Only the first win earns a flourish. */
+export function gauntletCrown(streak: number, previousBest: number) {
+  const won = previousBest > 0 && streak > previousBest;
+  return {
+    nextGem: previousBest > 0 && streak === previousBest ? streak % STAGE_LENGTH : null,
+    won,
+    justWon: won && streak === previousBest + 1,
+  };
 }
 
 /** True when this opponent was never met before: the run has gone further than the best run did. */

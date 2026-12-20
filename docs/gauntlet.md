@@ -5,7 +5,7 @@ Find the best move and keep solving. Take as long as you like.
 
 [Watch a six-second clip](review/gauntlet-fifth-puzzle.webp) · [Phone title](review/gauntlet-title.webp) · [New best](review/gauntlet-record.webp) · [Solution in landscape](review/gauntlet-solution.webp)
 
-![Sage Ollie cheers as the player passes a previous best of two.](review/gauntlet-desktop.webp)
+![Sage Ollie cheers as the player wins the crown with nine solves. The old best of eight remains visible.](review/gauntlet-desktop.webp)
 
 [Design overview](design.md) · [Game systems](design/systems.md) · [Playbook](playbook.md)
 
@@ -59,7 +59,12 @@ Reduced motion keeps the board still. The speaker button and piece style use the
 
 ### Chasing the best
 
-- A small crown sits on the gem that would tie your best. It glows once you have tied it, and the prompt reads “One more for a new best!”
+[Watch the crown move at eight and nine solves](review/gauntlet-crown.webp)
+
+- Your first run sets the score to beat. On later runs, the crown starts beside **Best**.
+- Tie that score and the crown moves to the next empty gem. After a fifth solve it marks the first gem in the new row.
+- Solve that puzzle to win the crown. It stays with your streak for the rest of the run. **Old best** keeps the score you beat.
+- The crown glints once on landing and then stays still. With reduced motion, it changes places immediately.
 - Every fifth solve, the beaten opponent topples out of the side panel and the next one drops in. The board keeps playing throughout.
 - The first time a run gets past the opponent that ended your best run, a “New challenger!” tag appears.
 - The first board of each run deals its pieces in within a quarter second.

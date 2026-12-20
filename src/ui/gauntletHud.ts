@@ -3,7 +3,7 @@ import { soundToggle, voiceAttr } from '../audio/ui';
 import { COMPANION_VOICES, voiceKey } from '../audio/voiceRoles';
 import { STARTERS, type StarterType } from '../game/companions';
 import { courseCast } from '../game/courseCast';
-import { bestGem, firstMeeting, gauntletBand, gauntletOutcome, OPPONENTS, STAGE_LENGTH, type GauntletRun } from '../game/gauntlet';
+import { firstMeeting, gauntletBand, gauntletCrown, gauntletOutcome, OPPONENTS, STAGE_LENGTH, type GauntletRun } from '../game/gauntlet';
 import { GAUNTLET_LINES } from '../game/gauntletCheers';
 import { BOARD_LEFT, BOARD_SPAN, BOARD_TOP, DEPTH } from './boardGeometry';
 import { crestFile, reviewPortraitFile } from './courseArt';
@@ -52,12 +52,16 @@ export function describeMove(m: Move, mode: 'review' | 'reply' = 'review') {
 export function turnPrompt(run: Pick<GauntletRun, 'solver' | 'step' | 'streak' | 'previousBest'>, check: boolean, line: string | null, update: TurnUpdate) {
   const side = whiteOrBlack(run.solver);
   const label = side + (check ? ' in check!' : ' to move');
-  const onTheLine = run.previousBest > 0 && run.streak === run.previousBest;
-  const message = line ?? (run.step ? 'Good move. Keep going!' : onTheLine ? 'One more for a new best!' :
-    run.streak ? 'Find the best move.' : 'Find the best move. One miss ends the run.');
+  const { nextGem, justWon } = gauntletCrown(run.streak, run.previousBest);
+  const prompt = run.step ? 'Good move. Keep going!' : nextGem !== null ? 'One more for a new best!' :
+    run.streak ? 'Find the best move.' : 'Find the best move. One miss ends the run.';
+  const message = line ?? prompt;
   let announcement: string | null = null;
-  if (update === 'puzzle') announcement = `Streak ${run.streak}. ${label}${check ? '' : '.'} ${message}`;
-  else if (update !== 'caption') announcement = `${describeMove(update, 'reply')} ${side} to move.`;
+  if (update === 'puzzle') {
+    // A cheer can cover the prompt. Announce the target on the turn it matters.
+    const score = justWon ? `New best! ${run.streak}. Old best ${run.previousBest}.` : `Streak ${run.streak}.`;
+    announcement = `${score} ${label}${check ? '' : '.'} ${nextGem !== null ? prompt : message}`;
+  } else if (update !== 'caption') announcement = `${describeMove(update, 'reply')} ${side} to move.`;
   return { label, message, announcement };
 }
 
@@ -101,12 +105,12 @@ export class GauntletHud {
       <aside class="g-info">
         <div class="g-match">
           <div class="g-enemy"><img alt=""/><div><h2></h2><div class="g-gems" role="img">
-            ${'<i></i>'.repeat(STAGE_LENGTH)}</div></div></div>
+            ${'<span><i></i></span>'.repeat(STAGE_LENGTH)}</div></div></div>
           <p class="g-tag" aria-hidden="true">New challenger!</p>
           <div class="g-scores">
-            <div><span>${flame}Streak</span><em aria-hidden="true"></em><b data-streak>0</b>
+            <div><span class="g-current">${flame}<span data-streak-label>Streak</span></span><em aria-hidden="true"></em><b data-streak>0</b>
               <div class="g-flair" aria-hidden="true"></div></div>
-            <div><span>${crown}Best</span><em aria-hidden="true">New best!</em><b data-best>0</b></div>
+            <div><span class="g-best"><span class="g-crown" aria-hidden="true">${crown}</span><span data-best-label>Best</span></span><b data-best>0</b></div>
           </div>
         </div>
         <div class="g-review"><strong role="status"></strong><div>
@@ -220,7 +224,8 @@ export class GauntletHud {
       this.get('.g-flair').replaceChildren();
       this.get('.g-friend').innerHTML = companion(run.companion);
     }
-    this.marker(run);
+    // Wait for the new row before marking its first empty gem on a fifth-solve tie.
+    this.placeCrown(run);
     this.get('.g-turn').classList.remove('missed');
     this.clearReveal();
   }
@@ -239,13 +244,31 @@ export class GauntletHud {
     window.setTimeout(remove, 1200);
   }
 
-  /** A small crown sits on the gem that ties the best, until the best falls. */
-  private marker(run: GauntletRun, group = run.streak) {
-    // The fifth gem of a finished group stays lit until the next opponent arrives.
-    const gem = run.streak > run.previousBest ? null : bestGem(group, run.previousBest);
-    const gems = this.get('.g-gems');
-    Array.from(gems.children).forEach((g, i) => g.classList.toggle('best', i === gem));
-    gems.classList.toggle('on-the-line', gem !== null && run.streak === run.previousBest);
+  /** Move one crown. The new parent owns its final position, even through a resize or retry. */
+  private placeCrown(run: GauntletRun) {
+    const { nextGem, won } = gauntletCrown(run.streak, run.previousBest);
+    const target = nextGem !== null ? this.get('.g-gems').children[nextGem] : this.get(won ? '.g-current' : '.g-best');
+    const icon = this.get('.g-crown');
+    if (icon.parentElement === target) return;
+
+    const from = run.streak && !still() ? icon.getBoundingClientRect() : null;
+    icon.getAnimations?.().forEach(a => a.cancel());
+    target.prepend(icon);
+    this.get('.g-scores').classList.toggle('won', won);
+    this.get('[data-streak-label]').textContent = won ? 'New best!' : 'Streak';
+    this.get('[data-best-label]').textContent = won ? 'Old best' : nextGem !== null ? 'Best tied' : 'Best';
+    if (!from?.width || !icon.animate) return;
+
+    const to = icon.getBoundingClientRect();
+    const dx = from.left + from.width / 2 - to.left - to.width / 2;
+    const dy = from.top + from.height / 2 - to.top - to.height / 2;
+    // Skim the gap above the gems so the crown stays below the opponent's name.
+    const arc = (won ? dy : 0) - 2;
+    icon.animate([
+      { transform: `translate(${dx}px,${dy}px) scale(${from.width / to.width})` },
+      { transform: `translate(${dx / 2}px,${arc}px) rotate(${won ? -10 : 8}deg) scale(1.08)`, offset: .48 },
+      { transform: 'none' },
+    ], { duration: won ? 325 : 245, easing: 'cubic-bezier(.25,.5,.32,1)' });
   }
 
   /**
@@ -297,27 +320,27 @@ export class GauntletHud {
     const gems = this.get('.g-gems');
     gems.style.setProperty('--filled', Math.max(0, (count - 1) / (STAGE_LENGTH - 1)) * 100 + '%');
     gems.setAttribute('aria-label', `${count} of ${STAGE_LENGTH} puzzles in this group solved`);
-    Array.from(gems.children).forEach((gem, i) => gem.classList.toggle('lit', i < count));
+    gems.querySelectorAll('i').forEach((gem, i) => gem.classList.toggle('lit', i < count));
   }
 
   solved(run: GauntletRun, best: number, record: boolean, mate: boolean) {
     const streak = run.streak;
     const stage = streak % STAGE_LENGTH;
-    const special = !stage || record;
+    const bigBurst = !stage && !record;
     this.gems(stage || STAGE_LENGTH);
     this.get('[data-streak]').textContent = String(streak);
-    this.get('[data-best]').textContent = String(best);
+    this.get('[data-best]').textContent = String(run.previousBest || best);
+    if (record) this.placeCrown(run);
     this.get('.g-scores em').textContent = mate ? 'Mate!' : 'Solved!';
     const match = this.get('.g-match');
     match.classList.remove('scored', 'milestone', 'record', 'arriving', 'meeting');
-    this.get('.g-flair').innerHTML = Array.from({ length: special ? 12 : 5 }, (_, i) =>
-      `<i style="--angle:${i * 137}deg;--distance:${(special ? 44 : 25) + i % 3 * 8}px"></i>`).join('');
+    this.get('.g-flair').innerHTML = Array.from({ length: bigBurst ? 12 : 5 }, (_, i) =>
+      `<i style="--angle:${i * 137}deg;--distance:${(bigBurst ? 44 : 25) + i % 3 * 8}px"></i>`).join('');
     // Restart the score animation without rebuilding the board or live controls.
     void match.offsetWidth;
     match.classList.add('scored');
     match.classList.toggle('milestone', !stage);
     match.classList.toggle('record', record);
-    this.marker(run, stage ? streak : streak - 1);
   }
 
   turn(run: GauntletRun, check: boolean, line: string | null, update: TurnUpdate) {

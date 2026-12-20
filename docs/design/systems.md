@@ -24,6 +24,7 @@ A run uses its own published positions and the same legal move checks as lessons
 Every completed puzzle adds one to the streak. A legal miss ends the run. Impossible moves cost nothing.
 The player can start again immediately or watch the remaining solution from the missed move.
 There is no clock, hint, attempt limit or saved run. A new best saves before the final move animates.
+The [crown](../gauntlet.md#chasing-the-best) compares the streak with the best at the start of this run. A first run sets the target.
 
 ## Published puzzle runner
 

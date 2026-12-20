@@ -34,7 +34,8 @@ The miss reuses existing effects: a slowed `stomp-land` thud with `nudge`, `unsw
 The clips last about one to two and a half seconds. They add 177 KiB of audio and required no new recording spend.
 Our pieces stay quiet on routine moves. Players read the lesson panel at their own pace.
 
-In the Gauntlet, a rising chime marks each solve. Every fifth adds a short flourish.
+In the Gauntlet, a rising chime marks each solve. Every fifth adds a short flourish unless it wins the crown.
+Winning the crown plays one chime an octave above the starting note.
 One companion speaks at a time, with a single line beside the board. A new puzzle never waits for the voice.
 When voices are on, each run preloads its companion’s clips. The caption appears immediately and stays for 2.2 seconds or until playback finishes.
 If the clip is still loading after 2.2 seconds, the prompt returns. The caption reappears when the companion speaks.

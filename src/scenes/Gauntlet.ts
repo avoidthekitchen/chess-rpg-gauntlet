@@ -6,7 +6,7 @@ import { gauntletVoices } from '../audio/voiceScript';
 import type { StarterType } from '../game/companions';
 import { courseFoeArt } from '../game/courseCast';
 import { courseRegion } from '../game/curriculum';
-import { firstMeeting, gauntletBand, GauntletRun, STAGE_LENGTH } from '../game/gauntlet';
+import { firstMeeting, gauntletBand, gauntletCrown, GauntletRun, STAGE_LENGTH } from '../game/gauntlet';
 import { GAUNTLET_LINES, gauntletCheer } from '../game/gauntletCheers';
 import { uciMove } from '../game/puzzle';
 import { gauntletBest } from '../gauntletSave';
@@ -318,10 +318,12 @@ export class GauntletScene extends BaseScene {
 
     const score = this.run.streak;
     const milestone = score % STAGE_LENGTH === 0;
-    const record = this.run.previousBest > 0 && score === this.run.previousBest + 1;
-    this.hud.solved(this.run, gauntletBest.score, record, turn.move.san.endsWith('#'));
-    audio.sfx('star', { rate: [1, 1.12, 1.26, 1.5, 1.68][(score - 1) % STAGE_LENGTH], vary: false, gain: .8 });
-    if (milestone || record) audio.sfx(record ? 'sting-win' : 'sting-wave', { vary: false, gain: .62 });
+    const { justWon } = gauntletCrown(score, this.run.previousBest);
+    this.hud.solved(this.run, gauntletBest.score, justWon, turn.move.san.endsWith('#'));
+    // Resolve the rising chime an octave up as the crown lands, even on a fifth solve.
+    const rate = justWon ? 2 : [1, 1.12, 1.26, 1.5, 1.68][(score - 1) % STAGE_LENGTH];
+    audio.sfx('star', { rate, delay: justWon ? .18 : 0, vary: false, gain: .8 });
+    if (milestone && !justWon) audio.sfx('sting-wave', { vary: false, gain: .62 });
     // A beat to see the final square, independent of celebration, cheer or music.
     await this.holds.wait(140);
     if (token !== this.session) return;

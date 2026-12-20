@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { audio } from '../audio/engine';
+import { GAUNTLET_PUZZLES } from '../game/gauntlet';
 import { GAUNTLET_LINES } from '../game/gauntletCheers';
+import { puzzleStart } from '../game/puzzle';
+import { gauntletBest } from '../gauntletSave';
 import { GauntletScene } from './Gauntlet';
 
 vi.mock('phaser', () => ({ default: { Scene: class {} } }));
@@ -32,6 +35,33 @@ describe('Gauntlet companion audio', () => {
     const prefetch = vi.spyOn(audio, 'prefetch');
     start();
     expect(prefetch).toHaveBeenCalledExactlyOnceWith([...cheers, record, end].map(line => ({ role: 'ollie', line })));
+  });
+
+  it('wins the crown on a fifth solve with one scoring note and the usual 140 ms hold', async () => {
+    const { scene } = start();
+    const puzzle = GAUNTLET_PUZZLES.find(p => p.moves.length === 2 && p.moves[1].length === 4)!;
+    const { fen, solver } = puzzleStart(puzzle);
+    const run = scene['run'];
+    Object.assign(run, { puzzle, fen, solver, streak: 4, previousBest: 4 });
+    Object.assign(scene, { animate: async () => {}, requestLayout() {} });
+    Object.assign(scene['hud'], { solved: vi.fn() });
+    const save = vi.spyOn(gauntletBest, 'record').mockImplementation(() => {});
+    vi.spyOn(gauntletBest, 'score', 'get').mockReturnValue(5);
+    const sound = vi.spyOn(audio, 'sfx').mockImplementation(() => {});
+    vi.spyOn(audio, 'speak').mockResolvedValue(false);
+
+    const turn = scene['attempt'](puzzle.moves[1]);
+    expect(save).toHaveBeenCalledExactlyOnceWith(5);
+    await vi.advanceTimersByTimeAsync(139);
+    expect(run.status).toBe('cleared');
+    expect(scene['hud'].solved).toHaveBeenCalledExactlyOnceWith(run, 5, true, expect.any(Boolean));
+    expect(sound).toHaveBeenCalledExactlyOnceWith('star', expect.objectContaining({ rate: 2 }));
+    await vi.advanceTimersByTimeAsync(1);
+    expect(run.status).toBe('solving');
+    await turn;
+    expect(run.previousBest).toBe(4);
+    expect(scene['line']).toBe(record);
+    scene['cancel']();
   });
 
   it('restores the caption when a slow recording starts without cancelling the download', async () => {

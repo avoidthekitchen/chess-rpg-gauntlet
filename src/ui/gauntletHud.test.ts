@@ -32,6 +32,25 @@ describe('Gauntlet reply announcements', () => {
     expect(turnPrompt(tied, false, 'Hop to it!', 'caption').message).toBe('Hop to it!');
   });
 
+  it('announces a tie over a fifth-solve cheer without repeating it as the caption clears', () => {
+    const run = { solver: 'b' as const, step: 0, streak: 5, previousBest: 5 };
+    expect(turnPrompt(run, true, 'Hop to it!', 'puzzle')).toEqual({
+      label: 'Black in check!', message: 'Hop to it!',
+      announcement: 'Streak 5. Black in check! One more for a new best!',
+    });
+    expect(turnPrompt(run, true, null, 'caption').announcement).toBeNull();
+  });
+
+  it('names the old best once when the crown moves to the streak', () => {
+    const run = { solver: 'w' as const, step: 0, streak: 9, previousBest: 8 };
+    expect(turnPrompt(run, false, 'Well played.', 'puzzle').announcement)
+      .toBe('New best! 9. Old best 8. White to move. Well played.');
+    expect(turnPrompt({ ...run, streak: 10 }, false, null, 'puzzle').announcement)
+      .toBe('Streak 10. White to move. Find the best move.');
+    expect(turnPrompt({ ...run, streak: 1, previousBest: 0 }, false, null, 'puzzle').announcement)
+      .toBe('Streak 1. White to move. Find the best move.');
+  });
+
   it('names captures, checks and the castling king’s route', () => {
     const board = new Chess('4k3/8/8/8/8/8/4p3/4R1K1 w - - 0 1');
     expect(describeMove(board.move('e1e2'), 'reply')).toBe('White rook from e1 takes pawn on e2. Check!');

@@ -3,6 +3,15 @@
 One entry per build step. The latest entry follows the [curriculum-first scope](curriculum-first.md); older entries preserve historical decisions.
 Earlier draft, staging-only, and unwaived-benchmark statements describe those checkpoints. The later owner decisions supersede those restrictions.
 
+## 2026-12-20 — Win the Crown
+
+- [One crown](review/gauntlet-crown.webp) leaves Best at a tie. It marks the next empty gem and moves to the streak when the player beats the record.
+- The old best stays in view. The new score still saves immediately. The crown adds no pause to the 140 ms hold.
+- One higher chime marks the win. Reduced motion skips the flight and glint. Turn announcements cover ties and records even during a cheer.
+- `npm run ci` passed the type-check, production build and 402 tests in 36 files. All 1,200 puzzles matched the local Lichess database.
+- Checked the built game with keyboard and touch input in Chromium and WebKit. Earned a best, beat it, reviewed the solution, retried and reloaded.
+- Also checked 20 viewport sizes, rotation, blocked storage and ties at 5, 25 and 30. No physical phone or child playtest.
+
 ## 2026-12-20 — Gauntlet polish
 
 - The owner asked for six touches that make “one more run” irresistible without slowing play. No chess rule, score or band changed.

@@ -1,4 +1,4 @@
-import { Chess } from 'chess.js';
+import { Chess, type Move } from 'chess.js';
 
 /** A Lichess puzzle. moves[0] is the opponent's setup move; the solver plays moves[1], moves[3], ... */
 export interface Puzzle {
@@ -9,6 +9,11 @@ export interface Puzzle {
   themes: string[];
   /** The curriculum theme it was picked for (its source file), if known. Lichess tags overlap. */
   theme?: string;
+}
+
+/** Quality values from the same database row as the unchanged moves. */
+export interface PublishedPuzzle extends Puzzle {
+  quality: { rd: number; popularity: number; plays: number };
 }
 
 /** A UCI string such as e7e8q as a chess.js move. */
@@ -45,4 +50,15 @@ export function checkPuzzleMove(p: Puzzle, step: number, uci: string): 'correct'
   } catch {
     return 'wrong';
   }
+}
+
+/** Both modes decide a whole turn before showing it. Illegal input is never a miss. */
+export function playPuzzleTurn(p: Puzzle, fen: string, step: number, uci: string) {
+  const chess = new Chess(fen);
+  let move: Move;
+  try { move = chess.move(uciMove(uci)); } catch { return null; }
+  if (move.lan !== uci) return null;
+  const verdict = checkPuzzleMove(p, step, uci);
+  const reply = verdict === 'correct' ? chess.move(uciMove(p.moves[2 + 2 * step])) : null;
+  return { verdict, move, reply };
 }

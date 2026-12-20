@@ -5,20 +5,21 @@
 ## Tech stack and deployment
 
 Pawnshire is a TypeScript web game using Phaser 4, Vite, and chess.js.
-The default build opens the curriculum journey. Its published puzzle replies do not use live engine move selection.
+The title offers a curriculum journey and the Gauntlet. Both modes play the published puzzle replies.
 
 | Layer | Current implementation | Location or scope |
 | --- | --- | --- |
 | Build | Vite + TypeScript | `package.json`; Phaser dependency `^4.2.1` |
-| Screens | Phaser scenes with HTML overlays | `Journey.ts`, `CoursePlay.ts`; painted navigation, board, teaching, settings, and history |
+| Screens | Phaser scenes with HTML overlays | `Journey.ts`, `CoursePlay.ts`, `Gauntlet.ts` |
 | Chess legality | chess.js | `src/game`; FEN, legal moves, check, promotion, and checkmate |
 | Tactical lessons | Published Lichess lines | `src/game/curriculum.ts`, `curriculumPuzzles.json`, `ambush.ts` |
 | Progression | Pure journey rules | `src/game/journey.ts` |
-| Persistence | Local storage through `store` | `src/journeySave.ts`; separate `pawnshire-journey-v1` key |
+| Streaks | Randomized rated positions | `src/game/gauntlet.ts`, `gauntletPuzzles.json` |
+| Persistence | Local storage through `store` | `src/journeySave.ts` and `src/gauntletSave.ts` use separate keys |
 | Presentation | Shared board and course presentation helpers | `src/ui/phaserBoard.ts`, `coursePresentation.ts`, related CSS |
 | Hosting | Cloudflare static assets | `wrangler.jsonc`; separate production and staging routes |
 
-`src/main.ts` registers the curriculum scenes by default.
+`src/main.ts` registers the journey and Gauntlet scenes.
 Legacy campaign, pilot, engine, and 3D development entries were removed in #55.
 Shared companion identities, puzzle legality, board presentation, and chess helpers remain.
 [Legacy retirement](../legacy-retirement.md) records preserved references and source reservations.

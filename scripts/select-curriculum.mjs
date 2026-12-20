@@ -13,7 +13,8 @@ const published = () => new Map(courseFiles.flatMap(file => Object.values(JSON.p
 
 // New themes skip retired bounties and anything already published.
 if (process.argv.includes('--candidates')) {
-  const skip = new Set([...retired.bountyIds, ...retired.lessonIds, ...published().keys()]);
+  const gauntlet = JSON.parse(readFileSync('src/game/gauntletPuzzles.json', 'utf8'));
+  const skip = new Set([...retired.bountyIds, ...retired.lessonIds, ...published().keys(), ...gauntlet.map(p => p.id)]);
   await shortlistCandidates('data/raw/lichess_db_puzzle.csv.zst', { maxRd: 90, minPop: 85, minPlays: 300 }, process.argv.slice(2), skip);
   process.exit(0);
 }

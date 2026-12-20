@@ -83,7 +83,7 @@ A future unfinished set must retain faction plus chess-role labels until its art
 | The Keep’s Gate | Region 5’s destination, guarded by the Bone Wardens |
 | The Keep | The Lich King’s final two encounters, after the five Regions |
 
-## Current journey terms
+## Current game terms
 
 | Term | Meaning |
 | --- | --- |
@@ -91,6 +91,9 @@ A future unfinished set must retain faction plus chess-role labels until its art
 | Story ally | A named character in the travelling cast; not a roster upgrade |
 | Lesson | Introduction, optional worked example, then published practice positions |
 | Mixed review | Fresh positions on taught ideas, without theme prompts |
+| The Gauntlet | Untimed puzzle run available immediately from the title |
+| Streak | Number of whole puzzles solved in the current run |
+| Best | Highest streak saved on this device |
 | Journal | Revisit learned ideas and worked examples |
 | Star | Saved completion, no-miss, or no-hint achievement; not currency |
 | Refresher | Planned return to an earlier skill, independent of gold or bounties |
@@ -122,7 +125,6 @@ The following names describe the retained original game or later ideas, not curr
 | Tip card | A one-screen explanation of a puzzle-only theme, shown when it first reaches the bounty board |
 | Refresher | A bounty that brings back a theme you got wrong in a battle |
 | Boss budget | The most points of army you may bring to a boss duel |
-| Gauntlet | The replay mode that unlocks after the campaign |
 
 
 

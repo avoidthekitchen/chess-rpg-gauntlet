@@ -49,7 +49,7 @@ These items remain future work. They do not block the accepted production curric
 
 ## Deferred systems
 
-Recruitment, shops, economy, powers, faction move habits, live army bosses, XP, and Gauntlet are outside the basic-game dependency graph.
+Recruitment, shops, economy, powers, faction move habits, live army bosses, and XP remain deferred.
 Earlier implementation TODOs and tuning questions are preserved in [legacy decisions](legacy-decisions.md), not silently marked completed.
 
 ## How to read the history
@@ -63,6 +63,8 @@ Historical test counts, interrupted runs, and failures remain evidence of those 
 
 | Date | Decision |
 | --- | --- |
+| 2026-12-19 | The owner chose [the Gauntlet](../gauntlet.md) as an untimed title option with randomized rating bands, brief companion cheers and a local best. This supersedes the earlier campaign unlock. |
+| 2026-12-19 | Use a separate pool of 1,200 published puzzles. Advance every five solves, retain the Lich King after 25, and loop the toughest band. A legal miss ends play. Solution review is optional. |
 | 2026-10-25 | The owner approved the first player-copy cleanup: remove the title's design-rule footnote, rename Journal credits, and simplify flagged interface and lesson passages. Keep attribution, chess positions, progression, and voiced dialogue. |
 | 2026-10-25 | The owner approved adding sound within a $10 OpenRouter budget, aiming for $3–5. Each chapter gets map, lesson and review music, ambience, and effects. Every fixed line of dialogue is voiced; lesson-panel advice is not. The player's king stays silent. The first set cost $8.24. See [Sound](audio.md). |
 | 2026-10-25 | The owner approved completing all #60 assets in draft PR #66. Native OpenAI generation provides all four new faction sets, Tadwell, the Lich King, and the Kingsroad map. The finale shares Warden tokens but alone shows the royal Lich portrait. Flint is the named lion exception to living-species uniqueness. Independent art and code reviews passed; no deployment is included. |

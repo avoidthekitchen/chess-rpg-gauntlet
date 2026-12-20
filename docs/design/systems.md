@@ -17,10 +17,19 @@ Future Region length follows learning prerequisites; five lessons is not a unive
 The selected companion coaches the player. Story portraits, piece reactions, accurate banners, and victory cards belong to the core journey.
 Players can choose animal tokens or classic chess pieces.
 
+## The Gauntlet
+
+[The Gauntlet](../gauntlet.md) opens directly from the title and requires no journey progress.
+A run uses its own published positions and the same legal move checks as lessons.
+Every completed puzzle adds one to the streak. A legal miss ends the run. Impossible moves cost nothing.
+The player can start again immediately or watch the remaining solution from the missed move.
+There is no clock, hint, attempt limit or saved run. A new best saves before the final move animates.
+
 ## Published puzzle runner
 
 `src/game/ambush.ts` runs the line; `src/game/curriculum.ts` supplies lesson definitions and `curriculumPuzzles.json` supplies published puzzles.
-Each puzzle records its source identity, URL, rating, quality fields, themes, and a written reason for selection.
+Each lesson puzzle records its source identity, URL, rating, quality fields, themes, and a written reason for selection.
+`playPuzzleTurn` in `puzzle.ts` validates the solver move and any reply for both modes.
 
 - Preserve the source FEN, setup move, solver moves, and replies. Stop at the published endpoint.
 - The setup move establishes the puzzle. The player can solve as White or Black.
@@ -125,9 +134,12 @@ Ratings guide selection; they do not promise how difficult a position feels to a
 | Built chapters | 5 Regions with 5, 5, 6, 6, 6 guided lessons and one review each; finale has two encounters | `COURSE_REGIONS`, `COURSE_LESSONS` in `src/game/curriculum.ts` |
 | Guided practice | 3 waves; 1 demonstration and 1 backup per wave | `curriculum.ts`, `curriculum.test.ts` |
 | Chapter review | 4, 4, 7, 6, 6 waves; finale 4 + 4; each has its own example and backups | `curriculum.ts`, `curriculum.test.ts` |
-| Distinct published positions | 273 across examples, main waves, and backups | `src/game/curriculum.test.ts` |
+| Distinct journey positions | 273 across examples, main waves, and backups | `src/game/curriculum.test.ts` |
 | Solver moves per position | 1–3 after the setup move | `curriculum.test.ts` |
-| Selected rating bounds | 400–1300 | `curriculum.test.ts`, `scripts/select-curriculum.mjs` |
+| Journey rating bounds | 400–1300 | `curriculum.test.ts`, `scripts/select-curriculum.mjs` |
+| Gauntlet pool | 1,200 separate positions rated 400–2499, evenly split between White and Black | `scripts/select-gauntlet.mjs`, `src/game/gauntlet.test.ts` |
+| Gauntlet progression | [Raise the band](../gauntlet.md#difficulty) every 5 solves until 2200–2499 | `gauntletBand` in `src/game/gauntlet.ts` |
+| Gauntlet cheers | At 3, each multiple of 5, and the first solve past a previous best | `src/game/gauntletCheers.ts` |
 | Main/backup rating difference | At most 200 | `curriculum.test.ts` |
 | Source quality | Rating deviation ≤90; popularity ≥85; plays ≥300 | `curriculum.test.ts`, `select-curriculum.mjs` |
 | Miss limits | Gentle unlimited; Brave 3; Champion and Grandmaster 2 | `AMBUSH_HELP` in `src/game/ambush.ts` |

@@ -4,6 +4,7 @@ import { COURSE_LESSONS, COURSE_REGIONS, courseLesson, courseRegion } from '../g
 import { DIFFICULTIES, type DifficultyId } from '../game/difficulty';
 import { markIntroSeen, pendingIntro, endingPending, finaleInterludeUnlocked, finalEncounter, journeyComplete, lessonUnlocked, regionUnlocked, type JourneySave } from '../game/journey';
 import { clearJourney, loadJourney, newJourneyForMode, persistJourney } from '../journeySave';
+import { gauntletBest } from '../gauntletSave';
 import { closeModal, esc, isModalOpen, showModal } from '../ui/overlay';
 import { BaseScene, goTo } from '../ui/screen';
 import { coverImage } from '../ui/widgets';
@@ -74,7 +75,11 @@ export class JourneyScene extends BaseScene {
     const mapArt = courseRegion(backdrop)?.mapArt ?? 'map-region1';
     const onboarding = ['moves', 'difficulty'].includes(this.page) && !this.save;
     if (this.page === 'companion' && !this.save) coverImage(this, 'bg-town', .55);
-    else coverImage(this, this.page === 'title' || onboarding ? 'bg-title' : `bg-${mapArt}`, this.page === 'title' ? .3 : onboarding ? .45 : this.page === 'map' ? .1 : .18);
+    else if (this.page === 'title') {
+      // Keep the castle on the left when a narrow window crops the hills.
+      const title = coverImage(this, 'bg-title', .3);
+      if (title && this.W < this.H) title.x = this.W * .28 + title.displayWidth * .32;
+    } else coverImage(this, onboarding ? 'bg-title' : `bg-${mapArt}`, onboarding ? .45 : this.page === 'map' ? .1 : .18);
     this.render();
   }
 
@@ -206,7 +211,22 @@ export class JourneyScene extends BaseScene {
       this.shownPage = pageKey;
     }
     if (this.page === 'title') {
-      this.hud.innerHTML = `<section class="journey-title-scene" aria-label="Pawnshire title screen">${soundToggle()}<div class="journey-title-copy"><h1>Pawnshire</h1><p class="journey-title-subtitle">Win back your crown, one puzzle at a time.</p><div class="journey-title-actions">${this.save ? this.btn('continue', 'Continue', 'primary journey-continue') : ''}${this.btn('new', 'New journey', this.save ? '' : 'primary')}</div></div></section>`;
+      const best = gauntletBest.score;
+      const modes = [
+        { action: this.save ? 'continue' : 'new', title: this.save ? 'Continue' : 'New journey', art: 'king',
+          detail: this.save ? courseRegion(this.save.currentRegion)?.title ?? 'Story and lessons' : 'Story and lessons' },
+        { action: 'gauntlet', title: 'The Gauntlet', art: 'knight', detail: best ? `Best streak · ${best}` : 'How many in a row?' },
+      ];
+      this.hud.innerHTML = `<section class="journey-title-scene" aria-label="Pawnshire title screen">${soundToggle()}
+        <div class="journey-title-copy"><h1>Pawnshire</h1><p class="journey-title-subtitle">Win back your crown, one puzzle at a time.</p>
+          <div class="journey-title-actions">${modes.map(m => `
+            <button class="title-mode ${m.action === 'gauntlet' ? 'title-gauntlet' : 'title-story'}" data-action="${m.action}" aria-label="${m.title}" aria-describedby="mode-${m.action}">
+              <img src="${import.meta.env.BASE_URL}sprites/${m.art}-ally.webp" alt=""/>
+              <span><strong>${m.title}</strong><small id="mode-${m.action}">${esc(m.detail)}</small></span>
+              <svg width="12" height="20" viewBox="0 0 12 20" aria-hidden="true"><path d="m2 2 8 8-8 8" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>
+            </button>`).join('')}
+          </div>${this.save ? this.btn('new', 'New journey', 'title-reset') : ''}
+        </div></section>`;
       return;
     }
     if (!this.save) {
@@ -289,6 +309,7 @@ export class JourneyScene extends BaseScene {
   }
 
   private action(action: string) {
+    if (action === 'gauntlet') { goTo(this.game, 'gauntlet', { companion: this.save?.starter }); return; }
     if (action === 'new' || action === 'reset') { this.confirmNew(); return; }
     if (action === 'continue' && this.save) { this.page = endingPending(this.save) ? 'ending' : 'map'; this.rebuild(); this.hud.scrollTop = 0; return; }
     if (action.startsWith('page:')) {

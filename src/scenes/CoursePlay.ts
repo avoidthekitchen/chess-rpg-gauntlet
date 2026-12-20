@@ -7,7 +7,8 @@ import { journeyMilestone, finalEncounter, finaleChapter, beginJourneyLesson, le
 import { loadJourney, persistJourney } from '../journeySave';
 import { store } from '../store';
 import { closeModal, esc, isModalOpen, showModal } from '../ui/overlay';
-import { BOARD_HEADER_TUCK, BOARD_SPAN, BOARD_TALL, PhaserBoard, queueTokens, type PieceStyle } from '../ui/phaserBoard';
+import { queueTokens } from '../ui/boardTokens';
+import { BOARD_HEADER_TUCK, BOARD_SPAN, BOARD_TALL, PhaserBoard, type PieceStyle } from '../ui/phaserBoard';
 import { BaseScene, goTo } from '../ui/screen';
 import { coverImage } from '../ui/widgets';
 import '../ui/ambush.css';

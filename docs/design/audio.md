@@ -12,7 +12,7 @@ Every chapter has its own music and ambience. Every fixed line of dialogue is vo
 | Title and new-journey setup | `theme-main`, a gentle waltz | A cottage fire |
 | Chapter map, journal, settings | `map-<chapter>`, the chapter's theme | The chapter's bed and scattered sounds |
 | Guided lesson | `lesson-<chapter>`, quiet thinking music | The chapter's bed, further back |
-| Chapter review | `review-<chapter>`, steady and tense | The chapter's bed, further back |
+| Chapter review or Gauntlet opponent | `review-<chapter>`, steady and tense | The chapter's bed, further back |
 | Chapter-ending story | `story` | The chapter's bed |
 | Finale interlude | The Lich King's theme | The keep's hall |
 | Ending and credits | `ending` | A cottage fire |
@@ -27,7 +27,15 @@ Each ambience bed is 30 seconds of steady texture. Short sounds land on it every
 ## Voices
 
 Every line in [the voice script](../../src/audio/voiceScript.ts) is recorded: chapter intros, story pages, greetings, lesson briefings, piece reactions, and companion praise.
-That is 243 lines; our pieces' routine move lines are not recorded, since they never speak. Teaching advice in the lesson panel is not voiced, so the player reads it at their own pace.
+The 259 lines include 16 short Gauntlet excerpts from the companions’ existing takes.
+The clips last about one to two and a half seconds. They add 177 KiB of audio and required no new recording spend.
+Our pieces stay quiet on routine moves. Players read the lesson panel at their own pace.
+
+In the Gauntlet, a rising chime marks each solve. Every fifth adds a short flourish.
+One companion speaks at a time, with a single line beside the board. A new puzzle never waits for the voice.
+When voices are on, each run preloads its companion’s clips. The caption appears immediately and stays for 2.2 seconds or until playback finishes.
+If the clip is still loading after 2.2 seconds, the prompt returns. The caption reappears when the companion speaks.
+Switching to the solution or leaving stops the recording.
 
 - **Casting** lives in [audio/voices.json](../../audio/voices.json): one voice and one acting note per role, so a character sounds the same in every line.
 - **The player's king stays silent**, as [the story](story.md#recurring-characters) asks.

@@ -1,12 +1,11 @@
 import { Chess, type Square } from 'chess.js';
-import { checkPuzzleMove, puzzleStart, uciMove, type Puzzle } from './puzzle';
+import { playPuzzleTurn, puzzleStart, uciMove, type PublishedPuzzle } from './puzzle';
 import type { DifficultyId } from './difficulty';
 import type { StarterType } from './companions';
 
-export interface AmbushPuzzle extends Puzzle {
+export interface AmbushPuzzle extends PublishedPuzzle {
   source: string;
   reason: string;
-  quality: { rd: number; popularity: number; plays: number };
 }
 export interface AmbushDef {
   id: string;
@@ -61,10 +60,9 @@ export function isDoubleCheck(chess: Chess): boolean {
 export function moveAmbush(def: AmbushDef, run: AmbushRun, uci: string): { run: AmbushRun; verdict: 'ignored' | 'miss' | 'correct' | 'waveWon' | 'won'; moves: string[]; doubleCheck: boolean } {
   const ignored = { run, verdict: 'ignored' as const, moves: [], doubleCheck: false };
   if (run.status !== 'solving' || run.settled) return ignored;
-  const chess = new Chess(run.fen);
-  try { chess.move(uciMove(uci)); } catch { return ignored; }
-  const p = wavePuzzle(def, run);
-  const verdict = checkPuzzleMove(p, run.step, uci);
+  const turn = playPuzzleTurn(wavePuzzle(def, run), run.fen, run.step, uci);
+  if (!turn) return ignored;
+  const { verdict, move, reply } = turn;
   const next = { ...run };
   if (verdict === 'wrong') {
     next.misses++;
@@ -72,16 +70,14 @@ export function moveAmbush(def: AmbushDef, run: AmbushRun, uci: string): { run: 
     if (limit !== null && next.misses >= limit) next.status = 'lost';
     return { run: next, verdict: 'miss', moves: [uci], doubleCheck: false };
   }
-  const doubleCheck = isDoubleCheck(chess);
+  const doubleCheck = isDoubleCheck(new Chess(move.after));
   const moves = [uci];
   if (verdict === 'solved') next.status = next.wave === def.waves.length - 1 ? 'won' : 'waveWon';
-  else {
-    const reply = p.moves[2 + 2 * run.step];
-    chess.move(uciMove(reply));
-    moves.push(reply);
+  else if (reply) {
+    moves.push(reply.lan);
     next.step++;
   }
-  next.fen = chess.fen();
+  next.fen = (reply ?? move).after;
   return { run: next, verdict: next.status === 'won' ? 'won' : next.status === 'waveWon' ? 'waveWon' : 'correct', moves, doubleCheck };
 }
 

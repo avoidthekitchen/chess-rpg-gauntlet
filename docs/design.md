@@ -18,6 +18,11 @@ An integrated beginner course is not built.
 **Product goal:** a polished web game and eventual commercial iOS app. The source is GPL-3; shipped content needs suitable reuse rights.
 Published sources support content reliability, but do not prove our syllabus produces measured learning gains.
 
+## Modes
+
+The title offers the journey and [the Gauntlet](gauntlet.md) from the first visit.
+The Gauntlet opens an untimed puzzle immediately. A legal miss ends the run. The best streak stays on this device.
+
 ## Core loop
 
 ```mermaid

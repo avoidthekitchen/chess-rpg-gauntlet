@@ -6,7 +6,7 @@ import { gauntletVoices } from '../audio/voiceScript';
 import type { StarterType } from '../game/companions';
 import { courseFoeArt } from '../game/courseCast';
 import { courseRegion } from '../game/curriculum';
-import { gauntletBand, GauntletRun, STAGE_LENGTH } from '../game/gauntlet';
+import { firstMeeting, gauntletBand, GauntletRun, STAGE_LENGTH } from '../game/gauntlet';
 import { GAUNTLET_LINES, gauntletCheer } from '../game/gauntletCheers';
 import { uciMove } from '../game/puzzle';
 import { gauntletBest } from '../gauntletSave';
@@ -21,6 +21,8 @@ import { promotionChoicesHtml } from '../ui/promotionChoice';
 import { BaseScene, goTo } from '../ui/screen';
 import { coverImage } from '../ui/widgets';
 
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 /** One tap from the title. No journey settlement, narration queue or between-board screen. */
 export class GauntletScene extends BaseScene {
   private run!: GauntletRun;
@@ -34,7 +36,11 @@ export class GauntletScene extends BaseScene {
   private selected: Square | null = null;
   private lastMove: { from: Square; to: Square } | null = null;
   private busy = false;
-  private phase: 'play' | 'result' | 'review' | 'leaving' = 'play';
+  private phase: 'play' | 'missed' | 'result' | 'review' | 'leaving' = 'play';
+  /** The next run is dealt while the result card is up, so Play again starts at once. */
+  private nextRun?: GauntletRun;
+  /** The first board of each run deals its pieces in. */
+  private dealing = false;
   private session = 0;
   private holds = new CourseHolds();
   private line: string | null = null;
@@ -56,21 +62,33 @@ export class GauntletScene extends BaseScene {
     this.hud.root.addEventListener('click', e => {
       const b = (e.target as Element).closest<HTMLButtonElement>('button');
       if (!b || b.disabled || isModalOpen()) return;
+      if (this.phase === 'result' && b.closest('.g-card') && !this.hud.armed) return;
       if (b.dataset.square) this.onSquare(b.dataset.square as Square);
       else if (b.dataset.action) this.action(b.dataset.action);
     });
     const onKey = (e: KeyboardEvent) => {
+      // Any key skips the answer reveal straight to the result, without pressing what it lands on.
+      if (this.phase === 'missed' && !e.repeat && !['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) {
+        e.preventDefault();
+        this.result(true);
+        return;
+      }
       if (e.key !== 'Escape' || isModalOpen() || this.phase === 'leaving') return;
       if (this.selected) { this.selected = null; this.draw(); }
       else if (this.phase === 'review') this.result();
       else if (this.phase === 'result') this.title();
       else this.leave();
     };
+    // A tap anywhere also skips the reveal.
+    const onTap = () => { if (this.phase === 'missed') this.result(true); };
     document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onTap);
     this.events.once('shutdown', () => {
       this.cancel();
+      this.mood(false);
       this.hud.root.remove();
       document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onTap);
       closeModal();
     });
     this.startRun();
@@ -88,10 +106,30 @@ export class GauntletScene extends BaseScene {
     audio.cancelEffects();
   }
 
+  private deal() {
+    return new GauntletRun({ best: gauntletBest.score, companion: this.chosen, avoidOpening: this.run?.opening });
+  }
+
+  /** After a miss the board loses its colour and the music goes muffled. Every exit restores both. */
+  private mood(missed: boolean) {
+    audio.muffle(missed);
+    const canvas = this.game?.canvas;
+    if (!canvas || canvas.classList.contains('g-dim') === missed) return;
+    canvas.style.transition = still() ? '' : `filter ${missed ? '.4s' : '.2s'} ease-out`;
+    canvas.classList.toggle('g-dim', missed);
+  }
+
   private startRun() {
     this.cancel();
+    this.mood(false);
     this.phase = 'play';
-    this.run = new GauntletRun({ best: gauntletBest.score, companion: this.chosen, avoidOpening: this.run?.opening });
+    // A deal made before a record was set would carry the old best.
+    const ready = this.nextRun?.previousBest === gauntletBest.score ? this.nextRun : undefined;
+    this.nextRun = undefined;
+    this.run = ready ?? this.deal();
+    // Without a journey, the companion picked for the first run stays for the visit.
+    this.chosen ??= this.run.companion;
+    this.dealing = true;
     if (audio.voicesOn) audio.prefetch(gauntletVoices(this.run.companion));
     this.previousCheer = '';
     this.painted = '';
@@ -130,12 +168,13 @@ export class GauntletScene extends BaseScene {
     this.hud.layout(l);
     this.hud.styleButton(this.style);
     this.board = new PhaserBoard(this, l.board.x, l.board.y, l.board.width, {
-      faction: courseFoeArt(this.region), style: this.style, intro: false, quick: true,
+      faction: courseFoeArt(this.region), style: this.style, intro: this.dealing, deal: this.dealing, quick: true,
       flipped: this.run.solver === 'b', allyColor: this.run.solver,
       onSquare: this.phase === 'play' ? sq => this.onSquare(sq) : undefined,
       onSound: sound => this.boardSound(sound),
     });
     this.draw();
+    this.dealing = false;
     if (this.style === 'tokens') this.loadPieces();
   }
 
@@ -245,14 +284,11 @@ export class GauntletScene extends BaseScene {
     this.busy = true;
     this.selected = null;
     if (turn.verdict === 'solved') gauntletBest.record(this.run.streak);
+    const before = this.lastMove;
+    if (turn.verdict === 'wrong') this.phase = 'missed';
     await this.animate(turn.move);
     if (token !== this.session) return;
-    if (turn.verdict === 'wrong') {
-      this.busy = false;
-      this.flushLayout();
-      this.result(true);
-      return;
-    }
+    if (turn.verdict === 'wrong') return this.missed(turn.move, before);
     if (turn.move.promotion) audio.sfx('promote', { gain: .6 });
     if (turn.reply) {
       await this.holds.wait(90);
@@ -268,7 +304,7 @@ export class GauntletScene extends BaseScene {
     const score = this.run.streak;
     const milestone = score % STAGE_LENGTH === 0;
     const record = this.run.previousBest > 0 && score === this.run.previousBest + 1;
-    this.hud.solved(score, gauntletBest.score, record, turn.move.san.endsWith('#'));
+    this.hud.solved(this.run, gauntletBest.score, record, turn.move.san.endsWith('#'));
     audio.sfx('star', { rate: [1, 1.12, 1.26, 1.5, 1.68][(score - 1) % STAGE_LENGTH], vary: false, gain: .8 });
     if (milestone || record) audio.sfx(record ? 'sting-win' : 'sting-wave', { vary: false, gain: .62 });
     // A beat to see the final square, independent of celebration, cheer or music.
@@ -278,8 +314,41 @@ export class GauntletScene extends BaseScene {
     this.run.next();
     const line = gauntletCheer(this.run.companion, score, this.run.previousBest, this.previousCheer);
     if (line && !isModalOpen()) void this.cheer(line);
+    if (milestone) {
+      // The beaten opponent is knocked from the standard and the next one lands.
+      audio.sfx('fly', { gain: .5, pan: .35 });
+      audio.sfx('stomp-land', { gain: .75, rate: .82, delay: .32, vary: false });
+      if (firstMeeting(score, this.run.previousBest)) audio.sfx('promote', { gain: .38, delay: .42, vary: false });
+    }
     this.readyPosition();
     this.requestLayout();
+  }
+
+  /**
+   * The miss lands with a jolt, the world goes grey and muffled, and the move is taken back.
+   * Then a green arrow draws the answer. The result follows a beat later, or at once on any tap or key.
+   */
+  private async missed(move: Move, before: { from: Square; to: Square } | null) {
+    const token = this.session;
+    this.busy = false;
+    this.flushLayout();
+    audio.sfx('stomp-land', { rate: .6, gain: .95, vary: false });
+    audio.sfx('nudge', { gain: .7, vary: false, delay: .08 });
+    this.mood(true);
+    await this.board.miss(move.to);
+    await this.holds.wait(still() ? 120 : 260);
+    if (token !== this.session || this.phase !== 'missed') return;
+    const answer = this.run.solution()[0];
+    audio.sfx('unswish', { gain: .7 });
+    this.chess = new Chess(this.run.fen);
+    this.lastMove = before;
+    this.draw();
+    this.board.rewindEffect();
+    this.hud.reveal(answer, move, this.run.solver);
+    audio.sfx('hint', { gain: .8, delay: .2, vary: false });
+    await this.holds.wait(still() ? 900 : 1500);
+    if (token !== this.session || this.phase !== 'missed') return;
+    this.result(true);
   }
 
   private async cheer(line: string) {
@@ -287,7 +356,7 @@ export class GauntletScene extends BaseScene {
     const token = this.session;
     const id = ++this.cheerId;
     const caption = (text: string | null) => {
-      if (token !== this.session || id !== this.cheerId || this.line === text) return;
+      if (token !== this.session || id !== this.cheerId || this.line === text || this.phase !== 'play') return;
       this.line = text;
       if (!this.busy) this.turn('caption');
     };
@@ -313,15 +382,20 @@ export class GauntletScene extends BaseScene {
     closeModal();
     this.hud.root.inert = false;
     this.phase = 'result';
-    this.hud.finish(this.run, gauntletBest.score, gauntletBest.temporary);
+    this.mood(true);
+    const outcome = this.hud.finish(this.run, gauntletBest.score, gauntletBest.temporary, this.run.solution()[0]);
     if (first) {
-      audio.sfx('nudge', { gain: .75, vary: false });
+      if (outcome.kind === 'record' && this.run.streak) audio.sfx('confetti', { gain: .55, vary: false });
+      else if (outcome.unlocked.length) audio.sfx('promote', { gain: .4, vary: false, delay: .25 });
       void audio.speak(COMPANION_VOICES[this.run.companion], GAUNTLET_LINES[this.run.companion].end);
     }
+    this.nextRun ??= this.deal();
   }
 
   private review() {
     this.cancel();
+    this.mood(false);
+    this.hud.clearReveal();
     this.phase = 'review';
     this.reviewMoves = this.run.solution();
     this.hud.showGame(true);
@@ -376,6 +450,7 @@ export class GauntletScene extends BaseScene {
 
   private title() {
     this.cancel();
+    this.mood(false);
     this.phase = 'leaving';
     goTo(this.game, 'journey', { page: 'title' });
   }

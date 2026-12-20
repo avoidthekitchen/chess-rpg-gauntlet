@@ -3,6 +3,20 @@
 One entry per build step. The latest entry follows the [curriculum-first scope](curriculum-first.md); older entries preserve historical decisions.
 Earlier draft, staging-only, and unwaived-benchmark statements describe those checkpoints. The later owner decisions supersede those restrictions.
 
+## 2026-12-20 — Gauntlet polish
+
+- The owner asked for six touches that make “one more run” irresistible without slowing play. No chess rule, score or band changed.
+- A miss now lands with a thud, a red shudder and one jolt. The world goes grey and the music muffles. The board takes the move back and draws the answer as a green arrow.
+- The result names the gap: New best, Tied your best, So close (within two) or Run over. It shows six opponent crests, the opponent reached and the answer in words.
+- Play again is focused, and the next run is dealt in advance. It started a new board in 10 milliseconds in Chrome. A 0.38-second lockout stops a held key from skipping the result.
+- Every fifth solve the beaten opponent topples out of the panel and the next drops in. A first meeting adds a “New challenger!” tag. Panel colours blend between opponents.
+- A crown marks the gem that ties the best, and the prompt says “One more for a new best!” when you are level.
+- The title shows six crests cut from the existing king portraits by `scripts/make-crests.mjs`. Each is under 8 KB. Unmet opponents stay as silhouettes. New ones pop once.
+- All sounds reuse existing effects. No new art was generated and no lines were recorded.
+- `npm run ci` passed type-check, production build and all 396 tests in 36 files.
+- Checked desktop, a 375 × 812 phone and an 812 × 375 landscape phone in Chrome. Covered the reveal, skip, lockout, review, record, tie and title return.
+- The app window was off screen during testing, so animation frames were sampled by pausing CSS animations. No physical phone or child playtest took place. Nothing was deployed.
+
 ## 2026-12-19 — The Gauntlet
 
 - The owner’s playtest prompted a one-tap [Gauntlet](gauntlet.md) alongside New journey or Continue. It opens on a playable board with no clock.

@@ -3,10 +3,10 @@ import { soundToggle, voiceAttr } from '../audio/ui';
 import { COMPANION_VOICES, voiceKey } from '../audio/voiceRoles';
 import { STARTERS, type StarterType } from '../game/companions';
 import { courseCast } from '../game/courseCast';
-import { gauntletBand, STAGE_LENGTH, type GauntletRun } from '../game/gauntlet';
+import { bestGem, firstMeeting, gauntletBand, gauntletOutcome, OPPONENTS, STAGE_LENGTH, type GauntletRun } from '../game/gauntlet';
 import { GAUNTLET_LINES } from '../game/gauntletCheers';
 import { BOARD_LEFT, BOARD_SPAN, BOARD_TOP, DEPTH } from './boardGeometry';
-import { reviewPortraitFile } from './courseArt';
+import { crestFile, reviewPortraitFile } from './courseArt';
 import type { gauntletLayout } from './gauntletLayout';
 import { esc } from './overlay';
 import type { PieceStyle } from './phaserBoard';
@@ -27,6 +27,9 @@ const laurel = `<svg viewBox="0 0 50 80" width="50" height="80" aria-hidden="tru
   <path fill="currentColor" d="M13 22Q6 9 18 1Q21 14 13 22ZM13 35Q1 31 2 15Q13 19 13 35ZM14 39Q14 24 27 19Q27 32 14 39ZM19 50Q6 49 2 35Q15 37 19 50ZM22 54Q18 40 30 33Q33 45 22 54ZM31 64Q16 65 9 53Q24 52 31 64ZM34 65Q25 55 37 44Q43 55 34 65ZM46 75Q30 80 21 69Q35 65 46 75Z"/>
 </svg>`;
 const whiteOrBlack = (color: Color) => color === 'w' ? 'White' : 'Black';
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** The opponent's name in a sentence: “the Shadow Cult”, “the Lich King”. */
+export const opponentName = (region: string) => region === 'finale' ? 'the Lich King' : 'the ' + courseCast(region).faction;
 
 export type TurnUpdate = 'puzzle' | 'caption' | Move;
 
@@ -46,10 +49,12 @@ export function describeMove(m: Move, mode: 'review' | 'reply' = 'review') {
 
 /** The keyboard cursor stays on the player's square. Announce the reply once,
  * even during a cheer, and leave it intact when the caption clears. */
-export function turnPrompt(run: Pick<GauntletRun, 'solver' | 'step' | 'streak'>, check: boolean, line: string | null, update: TurnUpdate) {
+export function turnPrompt(run: Pick<GauntletRun, 'solver' | 'step' | 'streak' | 'previousBest'>, check: boolean, line: string | null, update: TurnUpdate) {
   const side = whiteOrBlack(run.solver);
   const label = side + (check ? ' in check!' : ' to move');
-  const message = line ?? (run.step ? 'Good move. Keep going!' : run.streak ? 'Find the best move.' : 'Find the best move. One miss ends the run.');
+  const onTheLine = run.previousBest > 0 && run.streak === run.previousBest;
+  const message = line ?? (run.step ? 'Good move. Keep going!' : onTheLine ? 'One more for a new best!' :
+    run.streak ? 'Find the best move.' : 'Find the best move. One miss ends the run.');
   let announcement: string | null = null;
   if (update === 'puzzle') announcement = `Streak ${run.streak}. ${label}${check ? '' : '.'} ${message}`;
   else if (update !== 'caption') announcement = `${describeMove(update, 'reply')} ${side} to move.`;
@@ -97,6 +102,7 @@ export class GauntletHud {
         <div class="g-match">
           <div class="g-enemy"><img alt=""/><div><h2></h2><div class="g-gems" role="img">
             ${'<i></i>'.repeat(STAGE_LENGTH)}</div></div></div>
+          <p class="g-tag" aria-hidden="true">New challenger!</p>
           <div class="g-scores">
             <div><span>${flame}Streak</span><em aria-hidden="true"></em><b data-streak>0</b>
               <div class="g-flair" aria-hidden="true"></div></div>
@@ -108,6 +114,7 @@ export class GauntletHud {
         </div></div>
       </aside>
       <div class="g-board" role="grid">${squares()}</div>
+      <svg class="g-reveal" aria-hidden="true" viewBox="0 0 8 ${8 * DEPTH}"></svg>
       <section class="g-prompt">
         <div class="g-turn"><div class="g-friend"></div><div><h2></h2><p></p></div></div>
         <div class="g-playback">
@@ -145,10 +152,12 @@ export class GauntletHud {
     place(this.get('.g-prompt'), l.prompt);
     this.root.style.setProperty('--portrait-size', Math.floor(l.prompt.height * .77) + 'px');
     const sq = l.board.width / BOARD_SPAN;
-    place(this.get('.g-board'), {
+    const squaresBox = {
       x: l.board.x + sq * BOARD_LEFT, y: l.board.y + sq * BOARD_TOP,
       width: 8 * sq, height: 8 * sq * DEPTH,
-    });
+    };
+    place(this.get('.g-board'), squaresBox);
+    place(this.root.querySelector<HTMLElement>('.g-reveal')!, squaresBox);
   }
 
   styleButton(style: PieceStyle) {
@@ -179,26 +188,110 @@ export class GauntletHud {
   /** The fifth gem lights on the winning board. Clear it as the next opponent arrives. */
   position(run: GauntletRun, region: string, best: number) {
     if (this.root.dataset.region !== region) {
+      // Mid-run, the beaten opponent topples out of the standard as the next one lands.
+      const entering = !!run.streak && !!this.root.dataset.region && !still();
+      const old = this.get('.g-enemy img') as HTMLImageElement;
+      if (entering) this.topple(old);
       this.root.dataset.region = region;
-      this.get('.g-enemy h2').innerHTML = region === 'finale'
+      const name = this.get('.g-enemy h2');
+      name.innerHTML = region === 'finale'
         ? 'The Lich King <span aria-label="Endless challenge" title="Endless challenge">∞</span>'
         : esc(courseCast(region).faction);
       // Load one portrait ahead, just like the pieces. Never leave the old face
       // under a new name while a slow connection catches up.
       const face = this.nextPortrait?.dataset.region === region ? this.nextPortrait : portrait(region);
-      this.get('.g-enemy img').replaceWith(face);
+      if (old.isConnected) old.replaceWith(face);
+      else this.get('.g-enemy').prepend(face);
       const next = gauntletBand(run.streak + STAGE_LENGTH).region;
       this.nextPortrait = next === region ? undefined : portrait(next);
+      const match = this.get('.g-match');
+      match.classList.remove('arriving', 'meeting');
+      if (entering) {
+        void match.offsetWidth;
+        match.classList.add('arriving');
+        match.classList.toggle('meeting', firstMeeting(run.streak, run.previousBest));
+      }
     }
     if (run.streak % STAGE_LENGTH === 0) this.gems(0);
     if (!run.streak) {
       this.get('[data-streak]').textContent = '0';
       this.get('[data-best]').textContent = String(best);
-      this.get('.g-match').classList.remove('scored', 'milestone', 'record');
+      this.get('.g-match').classList.remove('scored', 'milestone', 'record', 'arriving', 'meeting');
       this.get('.g-flair').replaceChildren();
       this.get('.g-friend').innerHTML = companion(run.companion);
     }
+    this.marker(run);
+    this.get('.g-turn').classList.remove('missed');
+    this.clearReveal();
   }
+
+  /** The old portrait keeps its place on screen while it falls, then leaves the document. */
+  private topple(old: HTMLImageElement) {
+    const match = this.get('.g-match');
+    const a = old.getBoundingClientRect(), m = match.getBoundingClientRect();
+    if (!a.width || !a.height) return;
+    const ghost = old.cloneNode() as HTMLImageElement;
+    ghost.className = 'g-fallen';
+    Object.assign(ghost.style, { left: a.left - m.left + 'px', top: a.top - m.top + 'px', width: a.width + 'px', height: a.height + 'px' });
+    match.append(ghost);
+    const remove = () => ghost.remove();
+    ghost.addEventListener('animationend', remove, { once: true });
+    window.setTimeout(remove, 1200);
+  }
+
+  /** A small crown sits on the gem that ties the best, until the best falls. */
+  private marker(run: GauntletRun, group = run.streak) {
+    // The fifth gem of a finished group stays lit until the next opponent arrives.
+    const gem = run.streak > run.previousBest ? null : bestGem(group, run.previousBest);
+    const gems = this.get('.g-gems');
+    Array.from(gems.children).forEach((g, i) => g.classList.toggle('best', i === gem));
+    gems.classList.toggle('on-the-line', gem !== null && run.streak === run.previousBest);
+  }
+
+  /**
+   * After a miss, the board shows the position again: a dashed red line for the move played,
+   * and a green arrow that draws itself along the answer.
+   */
+  reveal(answer: Move, played: Move, solver: Color) {
+    const at = (sq: Square) => {
+      const file = 'abcdefgh'.indexOf(sq[0]), rank = Number(sq[1]);
+      const col = solver === 'w' ? file : 7 - file, row = solver === 'w' ? 8 - rank : rank - 1;
+      return { x: col + .5, y: (row + .5) * DEPTH };
+    };
+    const line = (m: Pick<Move, 'from' | 'to'>, trim: number) => {
+      const a = at(m.from), b = at(m.to);
+      const length = Math.hypot(b.x - a.x, b.y - a.y);
+      const k = Math.max(0, (length - trim) / length);
+      return { a, b, end: { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }, angle: Math.atan2(b.y - a.y, b.x - a.x) };
+    };
+    const head = (b: { x: number; y: number }, angle: number, size: number) => {
+      const p = (turn: number) => `${(b.x - Math.cos(angle + turn) * size).toFixed(3)},${(b.y - Math.sin(angle + turn) * size).toFixed(3)}`;
+      return `${b.x.toFixed(3)},${b.y.toFixed(3)} ${p(-.48)} ${p(.48)}`;
+    };
+    const wrong = line(played, .22), right = line(answer, .3);
+    const path = (l: ReturnType<typeof line>) => `M${l.a.x.toFixed(3)} ${l.a.y.toFixed(3)}L${l.end.x.toFixed(3)} ${l.end.y.toFixed(3)}`;
+    const x = wrong.b, cross = .17;
+    this.get('.g-reveal').innerHTML = `
+      <g class="g-played"><path d="${path(wrong)}"/>
+        <path class="g-x" d="M${x.x - cross} ${x.y - cross}l${2 * cross} ${2 * cross}M${x.x + cross} ${x.y - cross}l${-2 * cross} ${2 * cross}"/></g>
+      <g class="g-answer-arrow">
+        <rect class="g-from" x="${(right.a.x - .46).toFixed(3)}" y="${(right.a.y - .46 * DEPTH).toFixed(3)}" width=".92" height="${(.92 * DEPTH).toFixed(3)}" rx=".08"/>
+        <circle class="g-ring" cx="${right.b.x}" cy="${right.b.y}" r=".44"/>
+        <path class="g-shadow" pathLength="1" d="${path(right)}"/>
+        <path class="g-stroke" pathLength="1" d="${path(right)}"/>
+        <circle class="g-dot" cx="${right.a.x}" cy="${right.a.y}" r=".13"/>
+        <polygon class="g-head" points="${head(right.b, right.angle, .36)}"/>
+      </g>`;
+    const turn = this.get('.g-turn');
+    turn.classList.remove('cheering');
+    turn.classList.add('missed');
+    turn.removeAttribute('data-voice');
+    turn.querySelector('h2')!.textContent = 'Not quite!';
+    turn.querySelector('p')!.textContent = 'The green arrow shows the answer.';
+    this.announce(`Run over. The answer was: ${describeMove(answer)}`);
+  }
+
+  clearReveal() { this.get('.g-reveal').replaceChildren(); }
 
   private gems(count: number) {
     const gems = this.get('.g-gems');
@@ -207,7 +300,8 @@ export class GauntletHud {
     Array.from(gems.children).forEach((gem, i) => gem.classList.toggle('lit', i < count));
   }
 
-  solved(streak: number, best: number, record: boolean, mate: boolean) {
+  solved(run: GauntletRun, best: number, record: boolean, mate: boolean) {
+    const streak = run.streak;
     const stage = streak % STAGE_LENGTH;
     const special = !stage || record;
     this.gems(stage || STAGE_LENGTH);
@@ -215,7 +309,7 @@ export class GauntletHud {
     this.get('[data-best]').textContent = String(best);
     this.get('.g-scores em').textContent = mate ? 'Mate!' : 'Solved!';
     const match = this.get('.g-match');
-    match.classList.remove('scored', 'milestone', 'record');
+    match.classList.remove('scored', 'milestone', 'record', 'arriving', 'meeting');
     this.get('.g-flair').innerHTML = Array.from({ length: special ? 12 : 5 }, (_, i) =>
       `<i style="--angle:${i * 137}deg;--distance:${(special ? 44 : 25) + i % 3 * 8}px"></i>`).join('');
     // Restart the score animation without rebuilding the board or live controls.
@@ -223,6 +317,7 @@ export class GauntletHud {
     match.classList.add('scored');
     match.classList.toggle('milestone', !stage);
     match.classList.toggle('record', record);
+    this.marker(run, stage ? streak : streak - 1);
   }
 
   turn(run: GauntletRun, check: boolean, line: string | null, update: TurnUpdate) {
@@ -265,28 +360,67 @@ export class GauntletHud {
     (this.get('[data-action=next]') as HTMLButtonElement).disabled = index === moves.length;
   }
 
-  finish(run: GauntletRun, best: number, temporary: boolean) {
+  /** Buttons ignore taps and keys for a moment, so a held key or a double tap cannot skip the result. */
+  private armedAt = 0;
+  get armed() { return performance.now() >= this.armedAt; }
+
+  finish(run: GauntletRun, best: number, temporary: boolean, answer?: Move) {
     this.get('.g-game').inert = true;
     const result = this.get('.g-result');
-    const record = run.streak > run.previousBest && run.streak >= best;
+    const outcome = gauntletOutcome(run.streak, run.previousBest);
+    const record = outcome.kind === 'record' && run.streak >= best;
     const line = GAUNTLET_LINES[run.companion].end;
-    const count = run.streak === 1 ? '1 puzzle solved' : `${run.streak} puzzles solved`;
-    const high = temporary ? 'Best this session · ' + best :
-      record && !run.previousBest ? 'Saved on this device' : record ? 'Previous best · ' + run.previousBest : 'Best · ' + best;
-    result.innerHTML = `<section class="g-card ${record ? 'new-best' : ''}">
+    const heading = { record: 'New best!', tie: 'Tied your best!', close: 'So close!', over: 'Run over' }[record ? 'record' : outcome.kind === 'record' ? 'over' : outcome.kind];
+    const count = `<span data-count="${run.streak}">${run.streak}</span> ${run.streak === 1 ? 'puzzle' : 'puzzles'} solved`;
+    let standing = '';
+    if (record) standing = temporary ? 'Best this session' : run.previousBest ? `<b>+${run.streak - run.previousBest}</b> on your old best (${run.previousBest})` : 'Saved on this device';
+    else if (outcome.kind === 'tie') standing = 'One more next time.';
+    else if (outcome.kind === 'close') standing = `<b>${outcome.gap} short</b> of your best (${best})`;
+    else if (best) standing = `${crown}${temporary ? 'Best this session' : 'Best'} · ${best}`;
+    const reached = OPPONENTS[outcome.reached];
+    const further = outcome.bestReached > outcome.reached ? ` Your best reached <b>${esc(opponentName(OPPONENTS[outcome.bestReached]))}</b>.` : '';
+    const where = outcome.reached ? `You reached <b>${esc(opponentName(reached))}</b>.${further}` : further.trim();
+    const trail = OPPONENTS.map((region, i) => {
+      const state = [i <= outcome.reached ? 'met' : i <= outcome.bestReached ? 'seen' : 'hidden', i === outcome.reached ? 'here' : '',
+        i === outcome.bestReached && outcome.bestReached > outcome.reached ? 'best' : '', outcome.unlocked.includes(i) ? 'new' : ''].join(' ').trim();
+      const label = i <= outcome.bestReached ? opponentName(region) : 'Not yet met';
+      return `<li class="${state}" style="--i:${i}" title="${esc(label)}"><img alt="" src="${import.meta.env.BASE_URL}sprites/${crestFile(region)}"/>${outcome.unlocked.includes(i) ? '<b>New!</b>' : ''}</li>`;
+    }).join('');
+    const reachedLabel = `Opponents: reached ${outcome.reached + 1} of ${OPPONENTS.length}${outcome.unlocked.length ? `, ${outcome.unlocked.length} for the first time` : ''}.`;
+    result.innerHTML = `<section class="g-card ${record ? 'new-best' : outcome.kind}">
       <div class="g-medal"${voiceAttr(COMPANION_VOICES[run.companion], line)}>
         ${record ? laurel : ''}${companion(run.companion)}${record ? laurel : ''}
       </div>
-      <h2 id="g-result-title">${record ? 'New best!' : 'Run over'}</h2>
+      <h2 id="g-result-title">${heading}</h2>
       <strong id="g-summary">${count}</strong>
-      ${best ? `<p class="g-best">${crown}${esc(high)}</p>` : ''}
-      <p class="g-miss" id="g-missed">That move missed the solution.</p>
+      ${standing ? `<p class="g-standing">${standing}</p>` : ''}
+      <ol class="g-trail" aria-label="${esc(reachedLabel)}">${trail}</ol>
+      ${where ? `<p class="g-where">${where}</p>` : ''}
+      ${answer ? `<p class="g-answer" id="g-missed"><span>The answer</span>${esc(describeMove(answer))}</p>` : ''}
       <p class="g-end-line">“${esc(line)}”</p>
       <button data-action="again" class="g-primary">${again}Play again</button>
       <button data-action="solution">Show me the solution</button>
       <button data-action="title">Title screen</button>
     </section>${soundToggle()}`;
+    result.setAttribute('aria-describedby', answer ? 'g-summary g-missed' : 'g-summary');
     result.hidden = false;
+    this.armedAt = performance.now() + (still() ? 150 : 380);
+    this.countUp(result.querySelector<HTMLElement>('[data-count]')!, run.streak);
     this.get('.g-result [data-action=again]').focus({ preventScroll: true });
+    return outcome;
+  }
+
+  /** The score counts up quickly once. Big scores take the same short time as small ones. */
+  private countUp(el: HTMLElement, total: number) {
+    if (still() || total < 2) return;
+    const started = performance.now(), duration = Math.min(650, 220 + total * 40);
+    el.textContent = '0';
+    const tick = (now: number) => {
+      if (!el.isConnected) return;
+      const t = Math.min(1, (now - started) / duration);
+      el.textContent = String(Math.round(total * (1 - Math.pow(1 - t, 3))));
+      if (t < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
   }
 }

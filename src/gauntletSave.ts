@@ -25,3 +25,17 @@ export class GauntletBest {
 }
 
 export const gauntletBest = new GauntletBest();
+
+/** How many opponent crests the title screen has already revealed, so each new one pops once. */
+export const GAUNTLET_CRESTS_KEY = GAUNTLET_KEY.replace('-best-', '-crests-');
+
+export const gauntletCrests = {
+  get shown() {
+    const raw = store.get(GAUNTLET_CRESTS_KEY);
+    return raw && /^[1-6]$/.test(raw) ? Number(raw) : 0;
+  },
+  /** Remembers the count. When storage is blocked the reveal simply plays again next time. */
+  show(count: number) {
+    if (Number.isInteger(count) && count > this.shown && count <= 6) store.set(GAUNTLET_CRESTS_KEY, String(count));
+  },
+};

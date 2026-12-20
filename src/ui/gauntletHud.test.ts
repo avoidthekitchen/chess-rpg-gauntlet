@@ -8,7 +8,7 @@ describe('Gauntlet reply announcements', () => {
     board.move('e8e3');
     board.move('d2d8');
     const reply = board.move('e3e8');
-    const run = { solver: board.turn(), step: 1, streak: 3 };
+    const run = { solver: board.turn(), step: 1, streak: 3, previousBest: 3 };
     expect(turnPrompt(run, false, 'Well observed.', reply)).toEqual({
       label: 'White to move', message: 'Well observed.', announcement: 'Black rook from e3 to e8. White to move.',
     });
@@ -19,8 +19,17 @@ describe('Gauntlet reply announcements', () => {
   });
 
   it('announces the streak and the opening rule on a fresh puzzle, including checks', () => {
-    const run = { solver: 'b' as const, step: 0, streak: 0 };
+    const run = { solver: 'b' as const, step: 0, streak: 0, previousBest: 0 };
     expect(turnPrompt(run, true, null, 'puzzle').announcement).toBe('Streak 0. Black in check! Find the best move. One miss ends the run.');
+  });
+
+  it('says when the next solve sets a new best, but never on a first run or mid-puzzle', () => {
+    const tied = { solver: 'w' as const, step: 0, streak: 6, previousBest: 6 };
+    expect(turnPrompt(tied, false, null, 'puzzle').message).toBe('One more for a new best!');
+    expect(turnPrompt({ ...tied, step: 1 }, false, null, 'caption').message).toBe('Good move. Keep going!');
+    expect(turnPrompt({ ...tied, streak: 5 }, false, null, 'puzzle').message).toBe('Find the best move.');
+    expect(turnPrompt({ ...tied, streak: 0, previousBest: 0 }, false, null, 'puzzle').message).toBe('Find the best move. One miss ends the run.');
+    expect(turnPrompt(tied, false, 'Hop to it!', 'caption').message).toBe('Hop to it!');
   });
 
   it('names captures, checks and the castling king’s route', () => {

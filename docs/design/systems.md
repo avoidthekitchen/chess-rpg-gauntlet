@@ -140,6 +140,9 @@ Ratings guide selection; they do not promise how difficult a position feels to a
 | Gauntlet pool | 1,200 separate positions rated 400–2499, evenly split between White and Black | `scripts/select-gauntlet.mjs`, `src/game/gauntlet.test.ts` |
 | Gauntlet progression | [Raise the band](../gauntlet.md#difficulty) every 5 solves until 2200–2499 | `gauntletBand` in `src/game/gauntlet.ts` |
 | Gauntlet cheers | At 3, each multiple of 5, and the first solve past a previous best | `src/game/gauntletCheers.ts` |
+| Gauntlet result wording | “So close!” within 2 of the best; ties and records named | `gauntletOutcome` in `src/game/gauntlet.ts` |
+| Gauntlet miss timing | Shudder ~0.3 s, then 0.26 s, then the answer for 1.5 s before the result; any tap or key skips | `missed` in `src/scenes/Gauntlet.ts` |
+| Gauntlet result lockout | Buttons ignore input for 0.38 s (0.15 s with reduced motion) | `GauntletHud.finish` |
 | Main/backup rating difference | At most 200 | `curriculum.test.ts` |
 | Source quality | Rating deviation ≤90; popularity ≥85; plays ≥300 | `curriculum.test.ts`, `select-curriculum.mjs` |
 | Miss limits | Gentle unlimited; Brave 3; Champion and Grandmaster 2 | `AMBUSH_HELP` in `src/game/ambush.ts` |

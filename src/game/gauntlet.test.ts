@@ -2,7 +2,7 @@ import { Chess, type Move } from 'chess.js';
 import { describe, expect, it } from 'vitest';
 import retired from '../../data/retired-puzzle-ids.json';
 import { COURSE_LESSONS } from './curriculum';
-import { GAUNTLET_PUZZLES, GauntletDeck, GauntletRun, gauntletBand } from './gauntlet';
+import { GAUNTLET_PUZZLES, GauntletDeck, GauntletRun, OPPONENTS, bestGem, firstMeeting, gauntletBand, gauntletOutcome, opponentIndex } from './gauntlet';
 import { GAUNTLET_LINES, gauntletCheer } from './gauntletCheers';
 import { playPuzzleTurn, puzzleStart, uciMove } from './puzzle';
 
@@ -195,5 +195,43 @@ describe('Gauntlet runs', () => {
       expect(gauntletCheer(id, 3, 0, cheers[0], () => 0)).not.toBe(cheers[0]);
       for (const line of [...cheers, end, record]) expect(line.split(' ').length).toBeLessThan(8);
     }
+  });
+});
+
+describe('Gauntlet run comparisons', () => {
+  it('marks the gem that ties the best only inside its own group and until the best is beaten', () => {
+    expect(bestGem(0, 0)).toBeNull();
+    expect(bestGem(0, 3)).toBe(2);
+    expect(bestGem(3, 3)).toBe(2);
+    expect(bestGem(4, 3)).toBeNull();
+    expect(bestGem(2, 8)).toBeNull();
+    expect(bestGem(5, 8)).toBe(2);
+    expect(bestGem(9, 10)).toBe(4);
+    expect(bestGem(10, 10)).toBeNull();
+    expect(bestGem(0, 5)).toBe(4);
+    expect(bestGem(5, 5)).toBeNull();
+  });
+
+  it('places each streak with an opponent and keeps the Lich King past 25', () => {
+    expect([0, 4, 5, 9, 10, 24, 25, 99].map(opponentIndex)).toEqual([0, 0, 1, 1, 2, 4, 5, 5]);
+    expect(OPPONENTS[opponentIndex(12)]).toBe(gauntletBand(12).region);
+  });
+
+  it('counts a first meeting only past the opponent that ended the best run', () => {
+    expect(firstMeeting(0, 0)).toBe(false);
+    expect(firstMeeting(5, 0)).toBe(true);
+    expect(firstMeeting(5, 7)).toBe(false);
+    expect(firstMeeting(10, 7)).toBe(true);
+    expect(firstMeeting(30, 27)).toBe(false);
+  });
+
+  it('compares a finished run with the best that stood when it began', () => {
+    expect(gauntletOutcome(0, 0)).toEqual({ kind: 'over', gap: 0, reached: 0, bestReached: 0, unlocked: [] });
+    expect(gauntletOutcome(3, 0)).toEqual({ kind: 'record', gap: 0, reached: 0, bestReached: 0, unlocked: [] });
+    expect(gauntletOutcome(12, 4)).toEqual({ kind: 'record', gap: 0, reached: 2, bestReached: 2, unlocked: [1, 2] });
+    expect(gauntletOutcome(8, 8).kind).toBe('tie');
+    expect(gauntletOutcome(9, 11)).toEqual({ kind: 'close', gap: 2, reached: 1, bestReached: 2, unlocked: [] });
+    expect(gauntletOutcome(2, 11)).toMatchObject({ kind: 'over', gap: 9 });
+    expect(gauntletOutcome(0, 1)).toMatchObject({ kind: 'over', gap: 1 });
   });
 });

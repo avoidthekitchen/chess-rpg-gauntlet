@@ -48,7 +48,7 @@ The last band holds 240 puzzles. Once exhausted, it reshuffles and keeps the las
 
 ## Pace and personality
 
-The journey companion joins the run. Without a journey, one of Sir Hob, Sage Ollie, or Old Brick joins at random.
+The journey companion joins the run. Without a journey, one of Sir Hob, Sage Ollie, or Old Brick joins at random and stays for the visit.
 The companion cheers after three solves, then every five, and once when you pass a previous best.
 If two events coincide, the record cheer wins. Each cheer fits beside the board, including on phones.
 
@@ -56,6 +56,36 @@ A rising chime and a gold gem mark each solve. Each new opponent brings a portra
 The next puzzle starts after the final move lands and holds for 140 milliseconds.
 There is no extra pause for a cheer, a record or a new opponent.
 Reduced motion keeps the board still. The speaker button and piece style use the same settings as lessons.
+
+### Chasing the best
+
+- A small crown sits on the gem that would tie your best. It glows once you have tied it, and the prompt reads “One more for a new best!”
+- Every fifth solve, the beaten opponent topples out of the side panel and the next one drops in. The board keeps playing throughout.
+- The first time a run gets past the opponent that ended your best run, a “New challenger!” tag appears.
+- The first board of each run deals its pieces in within a quarter second.
+
+### When a run ends
+
+1. The wrong move lands with a low thud. The piece flushes red and shakes, and the board jolts once.
+2. The board and landscape lose their colour and the music goes muffled. The side panels stay in colour.
+3. The move is taken back. A dashed red line marks the move you played. A green arrow draws the answer, with its piece outlined.
+4. About 1.5 seconds later the result appears. Any tap or key skips straight to it.
+
+The result compares this run with the best that stood when it began:
+
+| Result | Heading | Below the score |
+| --- | --- | --- |
+| Beat the best | New best! | “+3 on your old best (8)”, or “Saved on this device” on a first run |
+| Tied the best | Tied your best! | One more next time. |
+| One or two short | So close! | “2 short of your best (11)” |
+| Further short | Run over | Your best |
+
+A row of six crests shows the opponents met. Ones not yet met stay as dark silhouettes. A crest met for the first time pops in with a “New!” tag.
+A line names the opponent reached and, if further, the one your best run reached. The answer is written in words.
+**Play again** has focus, so Enter or Space starts a new run. Buttons ignore input for the first 0.38 seconds, so a held key cannot skip the result.
+The next run is dealt while the result is showing. Colour and music return as soon as you play again, watch the solution or leave.
+
+The title button shows the same six crests. A newly reached crest pops once there too.
 
 ## Local progress
 
@@ -68,6 +98,8 @@ When storage is blocked, the page keeps the best through retries and labels it a
 | Production | `pawnshire-gauntlet-best-v1` |
 | Staging | `pawnshire-staging-gauntlet-best-v1` |
 | Chapter shortcut | `pawnshire-preview-gauntlet-best-v1:<region>` |
+
+The count of crests already revealed on the title uses the same keys with `crests` in place of `best`.
 
 ## Puzzle selection
 

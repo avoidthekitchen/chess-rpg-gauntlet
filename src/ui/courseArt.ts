@@ -23,3 +23,8 @@ export function storyPortraitStyle(speaker: string, regionId: string): string | 
   const art = courseSpeakerArt(regionId, 'k', 'foe');
   return portraitStyle('k', art.faction!, art.character);
 }
+
+/** The Gauntlet's small head crests, cut from each opponent's king portrait by scripts/make-crests.mjs. */
+export function crestFile(regionId: string) {
+  return `crest-${regionId === 'finale' ? 'lich' : courseFoeArt(regionId)}.webp`;
+}

@@ -28,6 +28,9 @@ Each ambience bed is 30 seconds of steady texture. Short sounds land on it every
 
 Every line in [the voice script](../../src/audio/voiceScript.ts) is recorded: chapter intros, story pages, greetings, lesson briefings, piece reactions, and companion praise.
 The 259 lines include 16 short Gauntlet excerpts from the companions’ existing takes.
+
+When a Gauntlet run ends, a low-pass filter muffles music and ambience to 650 Hz. Effects and voices stay clear. Play again, the solution and leaving open it again.
+The miss reuses existing effects: a slowed `stomp-land` thud with `nudge`, `unswish` for the takeback and `hint` as the answer draws. A new opponent uses `fly` and a slowed `stomp-land`, plus `promote` on a first meeting. A new best ends with `confetti`.
 The clips last about one to two and a half seconds. They add 177 KiB of audio and required no new recording spend.
 Our pieces stay quiet on routine moves. Players read the lesson panel at their own pace.
 

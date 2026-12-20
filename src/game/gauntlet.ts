@@ -5,14 +5,55 @@ import positions from './gauntletPuzzles.json';
 
 export const GAUNTLET_PUZZLES: readonly PublishedPuzzle[] = positions;
 export const STAGE_LENGTH = 5;
-const OPPONENTS = ['r1', 'r2', 'r3', 'r4', 'r5', 'finale'] as const;
+/** The six opponents in the order a run meets them. */
+export const OPPONENTS = ['r1', 'r2', 'r3', 'r4', 'r5', 'finale'] as const;
+export type Opponent = (typeof OPPONENTS)[number];
+
+/** The opponent faced at this streak, as a position in OPPONENTS. */
+export const opponentIndex = (streak: number) => Math.min(Math.floor(Math.max(0, streak) / STAGE_LENGTH), OPPONENTS.length - 1);
+
+/**
+ * The gem in the current group of five that would tie the best, while it is still ahead or just tied.
+ * Null once the best is beaten, before any best exists, or when the best lies in another group.
+ */
+export function bestGem(streak: number, best: number): number | null {
+  const start = Math.floor(streak / STAGE_LENGTH) * STAGE_LENGTH;
+  if (best <= 0 || streak > best || best <= start || best > start + STAGE_LENGTH) return null;
+  return best - start - 1;
+}
+
+/** True when this opponent was never met before: the run has gone further than the best run did. */
+export const firstMeeting = (streak: number, previousBest: number) =>
+  streak > 0 && opponentIndex(streak) > opponentIndex(previousBest);
+
+export interface GauntletOutcome {
+  kind: 'record' | 'tie' | 'close' | 'over';
+  /** Puzzles still needed to tie the previous best. Zero on a record or tie. */
+  gap: number;
+  /** Opponents as OPPONENTS positions: the one that ended this run, and the one that ended the best run. */
+  reached: number;
+  bestReached: number;
+  /** Opponents this run met for the first time, if any. */
+  unlocked: number[];
+}
+
+/** How a finished run compares with the best that stood when it started. Close means within two. */
+export function gauntletOutcome(streak: number, previousBest: number): GauntletOutcome {
+  const reached = opponentIndex(streak);
+  const before = opponentIndex(previousBest);
+  const record = streak > previousBest;
+  const gap = Math.max(0, previousBest - streak);
+  const kind = record ? 'record' : !gap && streak > 0 ? 'tie' : gap <= 2 && streak > 0 ? 'close' : 'over';
+  const unlocked = Array.from({ length: Math.max(0, reached - before) }, (_, i) => before + 1 + i);
+  return { kind, gap, reached, bestReached: Math.max(reached, before), unlocked };
+}
 
 /** A band's index is determined by *completed* boards. The Lich King stays on past 25. */
 export function gauntletBand(streak: number) {
   const index = Math.floor(streak / STAGE_LENGTH);
   const min = Math.min(2200, 400 + 150 * index);
   return {
-    region: OPPONENTS[Math.min(index, OPPONENTS.length - 1)],
+    region: OPPONENTS[opponentIndex(streak)],
     min, max: min + (index < 4 ? 249 : 299),
   };
 }

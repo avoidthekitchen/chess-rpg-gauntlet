@@ -37,7 +37,7 @@ The Gauntlet keeps its best streak separately on this device. Resetting the jour
 - **The Iron March:** bishop development with check, file tactics, exposed-king checks, deflection, intermediate moves, and mate-threat defence.
 - **Bone Wardens:** passed pawns, pawn races, safe king routes, rook support, endgame skewers, and knight promotion mate.
 - **The Lich King:** two mixed encounters, a saved ending, credits, and replay. Both final variants end in actual checkmate.
-- **The Gauntlet** draws from 1,200 rated puzzles. Every five solves raise the challenge, up to the toughest band. One miss ends a run.
+- **The Gauntlet** draws from 1,200 rated puzzles. Every five solves raise the challenge, up to the toughest band. One miss ends a run, shows the answer on the board and compares the run with your best.
 - **Journey puzzles** include 273 separate positions across demonstrations, practice waves, review challenges, and retry backups. Both modes preserve published lines.
 - **Guidance:** three companions, full demonstrations, four help settings, hints, and a journal of learned ideas.
 - **Progress:** sequential unlocks, saved completion, three optional stars per encounter, and unlimited retries. There are 28 guided lessons and seven mixed encounters. Replays can earn missed stars.

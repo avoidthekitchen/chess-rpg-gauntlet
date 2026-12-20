@@ -98,3 +98,65 @@ describe('Gauntlet companion audio', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+describe('Gauntlet retries', () => {
+  beforeEach(() => {
+    vi.stubGlobal('window', globalThis);
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem() {} });
+    vi.spyOn(audio, 'setScape').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  const scene = (companion?: 'n' | 'b' | 'r') => {
+    const s = new GauntletScene();
+    Object.assign(s, { chosen: companion, hud: { root: {}, showGame() {}, position() {}, turn() {}, finish: () => ({ kind: 'over', unlocked: [] }), clearReveal() {} } });
+    s['startRun']();
+    return s;
+  };
+
+  it('keeps the first companion for the whole visit when no journey chose one', () => {
+    const s = scene();
+    const first = s['run'].companion;
+    for (let i = 0; i < 6; i++) s['startRun']();
+    expect(s['run'].companion).toBe(first);
+  });
+
+  it('deals the next run while the result shows, and Play again uses it at once', () => {
+    const s = scene('n');
+    s['run'].status = 'over';
+    vi.spyOn(audio, 'speak').mockResolvedValue(false);
+    s['result']();
+    const ready = s['nextRun'];
+    expect(ready).toBeDefined();
+    s['startRun']();
+    expect(s['run']).toBe(ready);
+    expect(s['nextRun']).toBeUndefined();
+  });
+
+  it('never reuses a deal that carries a best older than the saved one', () => {
+    const s = scene('r');
+    s['run'].status = 'over';
+    vi.spyOn(audio, 'speak').mockResolvedValue(false);
+    s['result']();
+    const stale = s['nextRun']!;
+    vi.stubGlobal('localStorage', { getItem: () => '9', setItem() {} });
+    s['startRun']();
+    expect(s['run']).not.toBe(stale);
+    expect(s['run'].previousBest).toBe(9);
+  });
+
+  it('opens the music again on every way out of a missed run', () => {
+    const muffle = vi.spyOn(audio, 'muffle');
+    const s = scene('b');
+    expect(muffle).toHaveBeenLastCalledWith(false);
+    s['run'].status = 'over';
+    vi.spyOn(audio, 'speak').mockResolvedValue(false);
+    s['result']();
+    expect(muffle).toHaveBeenLastCalledWith(true);
+    s['startRun']();
+    expect(muffle).toHaveBeenLastCalledWith(false);
+  });
+});

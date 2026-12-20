@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GAUNTLET_KEY, GauntletBest } from './gauntletSave';
+import { GAUNTLET_CRESTS_KEY, GAUNTLET_KEY, GauntletBest, gauntletCrests } from './gauntletSave';
 import { JOURNEY_KEY, clearJourney } from './journeySave';
 
 describe('Gauntlet local best', () => {
@@ -75,5 +75,18 @@ describe('Gauntlet local best', () => {
     best.record(3);
     expect(best.score).toBe(4);
     expect(best.temporary).toBe(true);
+  });
+
+  it('remembers revealed crests beside the best, only ever counting up to six', () => {
+    expect(GAUNTLET_CRESTS_KEY).toBe('pawnshire-gauntlet-crests-v1');
+    expect(gauntletCrests.shown).toBe(0);
+    gauntletCrests.show(2);
+    gauntletCrests.show(1);
+    gauntletCrests.show(7);
+    expect(gauntletCrests.shown).toBe(2);
+    for (const value of ['0', '7', 'x', '2.5']) {
+      values.set(GAUNTLET_CRESTS_KEY, value);
+      expect(gauntletCrests.shown).toBe(0);
+    }
   });
 });

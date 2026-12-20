@@ -13,7 +13,8 @@ Earlier draft, staging-only, and unwaived-benchmark statements describe those ch
 - Independent code and teaching reviews led to a clearer opening prompt, an explicit miss message, an endless marker and fixes for late art.
 - Verified all 1,200 Gauntlet and 273 journey sources against the local Lichess download. The modes share no starting boards.
 - Screened 2,053 non-mating decisions offline at three search depths. The tests accept 54 alternate checkmates. See [the checks](gauntlet.md#checking-for-fair-misses).
-- `npm run ci` passed type-check, production build and all 376 tests in 35 files. Vite still flags the large main bundle.
+- `npm run ci` passed type-check, production build and all 380 tests in 36 files. Vite still flags the large main bundle.
+- Reproduced a lost cheer with a three-second download delay. Verified full playback in Chrome and WebKit after fixing the caption timer.
 - Checked 53 viewport sizes in desktop Chrome 159 and touch-enabled WebKit 26.6. WebKit used iPhone 14 Pro emulation settings.
 - A Chrome run solved 325 boards in 839 player moves. It exhausted all 240 top-band boards before the first repeat.
 - Both browsers played all 52 positions with castling, en passant or promotion in the solution. Each run used 136 player moves.

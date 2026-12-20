@@ -2,6 +2,7 @@ import { Chess, type Move, type PieceSymbol, type Square } from 'chess.js';
 import { audio } from '../audio/engine';
 import { soundscape } from '../audio/soundtrack';
 import { COMPANION_VOICES } from '../audio/voiceRoles';
+import { gauntletVoices } from '../audio/voiceScript';
 import type { StarterType } from '../game/companions';
 import { courseFoeArt } from '../game/courseCast';
 import { courseRegion } from '../game/curriculum';
@@ -38,7 +39,7 @@ export class GauntletScene extends BaseScene {
   private holds = new CourseHolds();
   private line: string | null = null;
   private previousCheer = '';
-  private speechTimer = 0;
+  private cheerId = 0;
   private reviewMoves: Move[] = [];
   private reviewIndex = 0;
   private autoplay = false;
@@ -79,7 +80,6 @@ export class GauntletScene extends BaseScene {
   private cancel() {
     this.session++;
     this.holds.clear();
-    window.clearTimeout(this.speechTimer);
     window.clearTimeout(this.playbackTimer);
     this.line = null;
     this.autoplay = false;
@@ -92,6 +92,7 @@ export class GauntletScene extends BaseScene {
     this.cancel();
     this.phase = 'play';
     this.run = new GauntletRun({ best: gauntletBest.score, companion: this.chosen, avoidOpening: this.run?.opening });
+    if (audio.voicesOn) audio.prefetch(gauntletVoices(this.run.companion));
     this.previousCheer = '';
     this.painted = '';
     this.reviewMoves = [];
@@ -274,26 +275,20 @@ export class GauntletScene extends BaseScene {
     this.busy = false;
     this.run.next();
     const line = gauntletCheer(this.run.companion, score, this.run.previousBest, this.previousCheer);
-    if (line && !isModalOpen()) this.cheer(line);
+    if (line && !isModalOpen()) void this.cheer(line);
     this.readyPosition();
     this.requestLayout();
   }
 
-  private cheer(line: string) {
+  private async cheer(line: string) {
     this.previousCheer = this.line = line;
     const token = this.session;
-    const hideAfter = (ms: number) => {
-      window.clearTimeout(this.speechTimer);
-      this.speechTimer = window.setTimeout(() => {
-        if (token !== this.session) return;
-        this.line = null;
-        if (!this.busy) this.turn();
-        audio.hush();
-      }, ms);
-    };
-    hideAfter(2200);
-    // Let the last word land even when the recording takes a moment to arrive.
-    void audio.speak(COMPANION_VOICES[this.run.companion], line, seconds => hideAfter(Math.max(2200, 1000 * seconds + 80)));
+    const id = ++this.cheerId;
+    // The caption waits for both reading time and the last word. The board waits for neither.
+    await Promise.all([this.holds.wait(2200), audio.speak(COMPANION_VOICES[this.run.companion], line)]);
+    if (token !== this.session || id !== this.cheerId) return;
+    this.line = null;
+    if (!this.busy) this.turn();
   }
 
   private boardSound({ kind, square, piece }: BoardSound) {

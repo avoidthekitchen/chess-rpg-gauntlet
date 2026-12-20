@@ -240,8 +240,10 @@ if (want('voices')) {
     (voices[role] ??= []).push(key);
   }
   // Recordings of lines that changed or were removed are deleted, never played.
-  for (const role of existsSync(join(OUT, 'voice')) ? readdirSync(join(OUT, 'voice')) : []) {
-    for (const f of readdirSync(join(OUT, 'voice', role))) if (!voices[role]?.includes(f.slice(0, -4))) rmSync(join(OUT, 'voice', role, f));
+  for (const entry of existsSync(join(OUT, 'voice')) ? readdirSync(join(OUT, 'voice'), { withFileTypes: true }) : []) {
+    if (!entry.isDirectory()) continue;
+    const role = entry.name;
+    for (const f of readdirSync(join(OUT, 'voice', role))) if (f.endsWith('.mp3') && !voices[role]?.includes(f.slice(0, -4))) rmSync(join(OUT, 'voice', role, f));
   }
   for (const keys of Object.values(voices)) keys.sort();
   manifest.voices = Object.fromEntries(Object.entries(voices).sort());

@@ -1,5 +1,6 @@
 import type { Move, PieceSymbol } from 'chess.js';
 import type { StarterType } from '../game/companions';
+import { GAUNTLET_LINES } from '../game/gauntletCheers';
 import { COURSE_LESSONS, COURSE_REGIONS } from '../game/curriculum';
 import { chapterIntro, chapterStory, COMPANION_GREETINGS, ENDING_LEAD, finaleInterlude, INTERLUDE_LEAD, journeyEnding } from '../game/courseStory';
 import { companionReaction, courseIntro, courseMoveSpeaker, courseStoryBefore, type CourseCue } from '../ui/coursePresentation';
@@ -27,13 +28,15 @@ export function storyVoices(lead: string, lines: { speaker: string; line: string
 }
 
 /**
- * Every recorded line in the journey, built with the same functions the screens use,
+ * Every recorded line in both modes, built with the same functions the screens use,
  * so the recording script can never drift from what is shown.
  */
 export function voiceScript(): VoiceLine[] {
   const out: VoiceLine[] = [];
   const add = (v: VoiceLine | null | undefined) => { if (v?.role && v.line) out.push(v); };
   for (const starter of STARTER_IDS) {
+    const { cheers, record, end } = GAUNTLET_LINES[starter];
+    for (const line of [...cheers, record, end]) add({ role: COMPANION_VOICES[starter], line });
     add({ role: COMPANION_VOICES[starter], line: COMPANION_GREETINGS[starter] });
     for (const event of ['win', 'miss', 'wave'] as const) {
       const info = companionReaction(starter, event);

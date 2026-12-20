@@ -6,7 +6,7 @@
 
 The core campaign is a sequential learning journey through five Regions and a Lich King finale.
 Regions 1–5 are currently implemented. Later chapters must not appear playable before their content exists.
-Gauntlet is a possible later replay mode, not a required unlock or an implemented reward.
+[The Gauntlet](../gauntlet.md) offers quick, untimed play from the title. Its puzzles and scores stay separate from the journey.
 
 ## Guided path
 

@@ -8,6 +8,7 @@ import { dpr, fitGame } from './ui/screen';
 import { C } from './ui/theme';
 import { JourneyScene } from './scenes/Journey';
 import { CoursePlayScene } from './scenes/CoursePlay';
+import { GauntletScene } from './scenes/Gauntlet';
 import { audio } from './audio/engine';
 import { installAudioUi } from './audio/ui';
 
@@ -43,7 +44,7 @@ async function start() {
     audio: { noAudio: true },
     // Testing aid: ?loop=timeout keeps the game running in a hidden test browser, where requestAnimationFrame pauses.
     fps: new URLSearchParams(location.search).get('loop') === 'timeout' ? { forceSetTimeOut: true, target: 60 } : undefined,
-    scene: [BootScene, JourneyScene, CoursePlayScene],
+    scene: [BootScene, JourneyScene, CoursePlayScene, GauntletScene],
   });
 
   // Size the canvas once Phaser has booted, and again whenever the window changes.

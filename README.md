@@ -1,5 +1,7 @@
 # Pawnshire
 
+Choose a guided journey or jump straight into [the Gauntlet](docs/gauntlet.md). Solve as many puzzles in a row as you can, with no clock.
+
 A storybook chess tactics journey. **The rules of chess never change on the board.** Learn from published Lichess positions with a companion, then put each idea into practice. See [the accepted baseline](docs/curriculum-first.md), [curriculum syllabus](docs/design/syllabus.md), [Region 3 brief](docs/design/regions/region-03-shadow-cult.md), [design overview](docs/design.md), [playbook](docs/playbook.md), [AGENTS.md](AGENTS.md), and [build progress](docs/progress.md).
 
 Play it: https://unformedideas.com/chess-rpg/
@@ -20,12 +22,12 @@ npm run build            # static site in dist/
 ```
 
 In dev, `?loop=timeout` keeps the game running in a hidden browser tab (handy for automated testing).
-The default entry opens the new journey. No query parameter is needed on staging.
+The title offers New journey or Continue alongside The Gauntlet. Both modes work without a query parameter.
 For testing, append `?region=3` to jump to Region 3. Values `1`–`5` and `finale` work in staging and development only.
 Each shortcut has separate saved test progress. Earlier chapters are marked complete; the requested chapter starts unsolved.
 Reload keeps test progress and returns to the requested chapter. Remove the parameter to return to your normal journey.
 The earlier campaign and pilot entry points were removed in [legacy retirement](docs/legacy-retirement.md).
-The journey, legacy campaign, and pilot use separate saves. Resetting the journey leaves the others intact.
+The Gauntlet keeps its best streak separately on this device. Resetting the journey preserves that record and the legacy saves.
 
 ## What's in it
 
@@ -35,12 +37,13 @@ The journey, legacy campaign, and pilot use separate saves. Resetting the journe
 - **The Iron March:** bishop development with check, file tactics, exposed-king checks, deflection, intermediate moves, and mate-threat defence.
 - **Bone Wardens:** passed pawns, pawn races, safe king routes, rook support, endgame skewers, and knight promotion mate.
 - **The Lich King:** two mixed encounters, a saved ending, credits, and replay. Both final variants end in actual checkmate.
-- **Published puzzles:** 273 distinct positions across demonstrations, practice waves, review challenges, and retry backups. Source lines remain unchanged.
+- **The Gauntlet** draws from 1,200 rated puzzles. Every five solves raise the challenge, up to the toughest band. One miss ends a run.
+- **Journey puzzles** include 273 separate positions across demonstrations, practice waves, review challenges, and retry backups. Both modes preserve published lines.
 - **Guidance:** three companions, full demonstrations, four help settings, hints, and a journal of learned ideas.
 - **Progress:** sequential unlocks, saved completion, three optional stars per encounter, and unlimited retries. There are 28 guided lessons and seven mixed encounters. Replays can earn missed stars.
-- **Presentation:** Continue/New journey title, painted route maps, portrait introductions, talking pieces, conversation history, accurate move banners, and victory stars.
+- **Presentation:** Two modes on the title screen, painted route maps, portrait introductions, talking pieces, conversation history, accurate move banners, and victory stars.
 - **Board feel:** animated animal pieces, classic-piece controls, and phone layouts.
-- **Sound:** music, ambience, and effects for every chapter, and 243 voiced lines. A speaker button mutes; Settings has four volume sliders. See [Sound](docs/design/audio.md).
+- **Sound:** music, ambience, and effects for every chapter, and 259 voiced lines. Tap the speaker to mute or adjust the four sliders in Settings. See [Sound](docs/design/audio.md).
 
 This journey assumes players know piece movement. The entry screen includes a reminder and links to Lichess Learn.
 Recruitment, gold, faction AI, powers, and live army bosses are deferred. Their earlier implementation remains available in Git history.
@@ -48,8 +51,8 @@ Recruitment, gold, faction AI, powers, and live army bosses are deferred. Their 
 ## Layout
 
 ```
-src/game/     curriculum, journey progress, published-line rules, companions and shared chess helpers
-src/scenes/   Boot, Journey (title/map/journal/settings), CoursePlay (lesson runner)
+src/game/     curriculum, journey progress, Gauntlet runs, published lines, companions and shared chess helpers
+src/scenes/   Boot, Journey (title/map/journal/settings), CoursePlay (lessons), Gauntlet
 src/ui/       board, portraits, widgets, HTML overlays and responsive screen helpers
 src/audio/    sound engine, soundscapes, voice script and roles, sound controls
 audio/        music, effect and voice direction, and chosen takes (raw takes stay local)
@@ -62,7 +65,8 @@ scripts/      art and audio generation, source selection/verification and deploy
 Register source-backed content in `src/game/curriculum.ts`. Chapter modules, published positions, and mechanism evidence live under `src/game/course/`.
 The curation script is `scripts/select-curriculum.mjs`; raw downloads stay in ignored `data/raw/`.
 Use `node scripts/select-curriculum.mjs --candidates defensiveMove --min 930 --max 1130` to shortlist a theme from the local database.
-Run `node scripts/select-curriculum.mjs --verify-shipped` to compare every shipped puzzle with the local Lichess database.
+Run `node scripts/select-curriculum.mjs --verify-shipped` to compare the journey with the local Lichess database.
+Run `node scripts/select-gauntlet.mjs --verify-shipped` to check the [Gauntlet pool](docs/gauntlet.md#puzzle-selection).
 Read [curriculum rules](docs/curriculum-first.md#learning-and-content-rules) before selecting positions or writing prompts.
 Content tests verify legal lines, lesson claims, quality fields, distinct sources, and backup completion.
 

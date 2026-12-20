@@ -1,7 +1,8 @@
 import type { Chess, Color, Move, PieceSymbol, Square } from 'chess.js';
 import Phaser from 'phaser';
 import type { ThreatMap } from '../game/threats';
-import { BOARD_BOTTOM, BOARD_HEADER_TUCK, BOARD_SPAN, BOARD_TOP, DEPTH, GROUND, TOKEN_ABOVE_BASE, TOKEN_BOX } from './boardGeometry';
+import { BOARD_BOTTOM, BOARD_HEADER_TUCK, BOARD_LEFT, BOARD_SPAN, BOARD_TOP, DEPTH, GROUND, TOKEN_ABOVE_BASE, TOKEN_BOX } from './boardGeometry';
+import { PIECE_FILE } from './boardTokens';
 import type { BaseScene } from './screen';
 import type { Faction } from './speaker';
 import { GLYPH_FONT, SERIF } from './theme';
@@ -17,8 +18,6 @@ import { GLYPH_FONT, SERIF } from './theme';
 
 const FILES = 'abcdefgh';
 
-export const PIECE_FILE: Record<PieceSymbol, string> = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
-
 export type PieceStyle = 'tokens' | 'classic';
 
 /**
@@ -27,14 +26,6 @@ export type PieceStyle = 'tokens' | 'classic';
  */
 export const tokenKey = (type: PieceSymbol, color: Color, faction: Faction, ally: Color = 'w') =>
   `token-${PIECE_FILE[type]}-${color === ally ? 'ally' : faction}-${color}`;
-
-/** Queues a sprite set's board tokens (both colours) that aren't loaded yet. */
-export function queueTokens(load: Phaser.Loader.LoaderPlugin, textures: Phaser.Textures.TextureManager, set: 'ally' | Faction) {
-  for (const piece of Object.values(PIECE_FILE)) for (const c of ['w', 'b']) {
-    const key = `token-${piece}-${set}-${c}`;
-    if (!textures.exists(key)) load.image(key, `${import.meta.env.BASE_URL}sprites/${key}.webp`);
-  }
-}
 
 /** Transparent padding around every token sprite, in texture px (RIM_PX + 1 in scripts/process-art.mjs). */
 const TOKEN_PAD = 8;
@@ -102,13 +93,16 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export interface BoardOptions {
   faction: Faction;
   style: PieceStyle;
+  /** Direct, short moves for the Gauntlet. No board-wide entrance, hit stop or camera shake. */
+  quick?: boolean;
   /** Drop the pieces onto the board when they first appear. */
   intro: boolean;
   /** Draw Black at the bottom (for puzzles where you play Black). */
   flipped?: boolean;
   /** The color drawn as your army. Defaults to White. */
   allyColor?: Color;
-  onSquare: (sq: Square) => void;
+  /** Omit this on a demonstration board to leave it read-only. */
+  onSquare?: (sq: Square) => void;
   /** Called at the exact moments a sound belongs to, so the scene can play it. */
   onSound?: (sound: BoardSound) => void;
 }
@@ -159,7 +153,7 @@ export class PhaserBoard {
     this.width = width;
     this.W = width / BOARD_SPAN;
     this.H = this.W * DEPTH;
-    this.m = this.W * 0.32;
+    this.m = this.W * BOARD_LEFT;
     this.top = this.W * BOARD_TOP;
     this.height = Math.round(this.top + 8 * this.H + this.W * BOARD_BOTTOM);
 
@@ -176,19 +170,10 @@ export class PhaserBoard {
     this.world.add([this.boardLayer, this.labels, this.marks, this.trail, this.pieceLayer, this.topMarks, this.fx]);
     this.root.add(this.world);
 
-    const zone = s.add.zone(0, 0, width, this.height).setOrigin(0).setInteractive({ useHandCursor: true });
-    // A tap needs its press on the board too, so releases elsewhere don't count.
-    let pressed = false;
-    zone.on('pointerdown', () => (pressed = true));
-    zone.on('pointerout', () => (pressed = false));
-    zone.on('pointerup', (p: Phaser.Input.Pointer) => {
-      if (pressed) this.onTap(p.worldX, p.worldY);
-      pressed = false;
-    });
-    this.root.add(zone);
+    if (opts.onSquare) this.enableInput();
 
     s.events.on(Phaser.Scenes.Events.UPDATE, this.sortPieces, this);
-    s.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.destroy());
+    s.events.once(Phaser.Scenes.Events.SHUTDOWN, this.destroy, this);
     this.root.once(Phaser.GameObjects.Events.DESTROY, () => this.destroy());
     this.drawBoard();
   }
@@ -197,6 +182,7 @@ export class PhaserBoard {
     if (this.destroyed) return;
     this.destroyed = true;
     this.scene.events.off(Phaser.Scenes.Events.UPDATE, this.sortPieces, this);
+    this.scene.events.off(Phaser.Scenes.Events.SHUTDOWN, this.destroy, this);
     for (const p of this.pieces.values()) p.glowTween?.remove();
   }
 
@@ -228,8 +214,14 @@ export class PhaserBoard {
       this.tween({ targets: mover.pose, y: 0, duration: 80 }); // undo the "selected" lift
 
       const jobs: Promise<void>[] = [];
-      const travel = m.piece === 'n' ? this.hop(mover, m.from, m.to) : m.piece === 'r' ? this.stomp(mover, m.from, m.to) : this.glide(mover, m.from, m.to);
-      jobs.push(travel.then(() => (victim ? this.knockOut(victim, m.from, m.to, m.captured!) : undefined)));
+      const travel = this.travel(mover, m.from, m.to);
+      jobs.push(travel.then(() => {
+        if (!victim || this.destroyed) return;
+        if (!this.opts.quick) return this.knockOut(victim, m.from, m.to, m.captured!);
+        this.killPiece(victim);
+        this.sound('hit', m.to, m.captured!);
+        this.sparks(this.ground(m.to), 7);
+      }));
 
       if (m.flags.includes('k') || m.flags.includes('q')) {
         const rank = m.from[1];
@@ -237,7 +229,7 @@ export class PhaserBoard {
         const rook = this.pieces.get(rf);
         if (rook) {
           this.relocate(rook, rf, rt);
-          jobs.push(this.stomp(rook, rf, rt));
+          jobs.push(this.travel(rook, rf, rt));
         }
       }
       // Never let a stuck animation block the game.
@@ -355,6 +347,19 @@ export class PhaserBoard {
     g.fillStyle(COLORS.frame, 1).fillRoundedRect(left, frameTop, right - left, bottom - frameTop, W * 0.12);
     g.lineStyle(2, COLORS.frameEdge, 1).strokeRoundedRect(left, frameTop, right - left, bottom - frameTop, W * 0.12);
 
+    if (this.opts.quick) {
+      // A brass inlay belongs to the frame, clear of squares and rank labels.
+      const inset = m * .34;
+      g.lineStyle(Math.max(1, W * .014), 0xe5b867, .55);
+      g.lineBetween(m, frameTop + inset, right - m, frameTop + inset);
+      g.lineBetween(right - inset, top, right - inset, bottom - m);
+      for (const x of [left + inset, right - inset]) for (const y of [frameTop + inset, bottom - inset]) {
+        const d = W * .068;
+        g.fillStyle(0xeabe74).fillTriangle(x - d, y, x, y - d, x + d, y);
+        g.fillStyle(0xa76732).fillTriangle(x - d, y, x, y + d, x + d, y);
+      }
+    }
+
     for (let row = 0; row < 8; row++) {
       for (let f = 0; f < 8; f++) {
         const light = (f + row) % 2 === 0;
@@ -457,7 +462,8 @@ export class PhaserBoard {
       const kind = p.type === 'k' && p.color === checked ? 'check' : v.threats?.hanging.has(p.square) ? 'hang' : null;
       this.setGlow(p, kind);
       const lift = v.selected === p.square ? -this.W * 0.1 : 0;
-      if (p.pose.y !== lift) this.tween({ targets: p.pose, y: lift, duration: 120, ease: 'Cubic.easeOut' });
+      if (this.reduced) p.pose.y = lift;
+      else if (p.pose.y !== lift) this.tween({ targets: p.pose, y: lift, duration: 120, ease: 'Cubic.easeOut' });
     }
   }
 
@@ -544,7 +550,7 @@ export class PhaserBoard {
   }
 
   private appear(p: PieceNode, order: number, drop: boolean) {
-    if (this.reduced) return;
+    if (this.reduced || this.opts.quick) return;
     if (drop) {
       // Battle start: tokens drop onto the board, back rank first.
       p.pose.y = -this.W * 1.4;
@@ -589,6 +595,37 @@ export class PhaserBoard {
   }
 
   // ---------- movement ----------
+
+  private travel(p: PieceNode, from: Square, to: Square) {
+    if (this.opts.quick) return this.quickMove(p, from, to);
+    if (p.type === 'n') return this.hop(p, from, to);
+    if (p.type === 'r') return this.stomp(p, from, to);
+    return this.glide(p, from, to);
+  }
+
+  /** One short arc, even when a rook crosses seven files. Land before the reply. */
+  private quickMove(p: PieceNode, from: Square, to: Square): Promise<void> {
+    const a = this.ground(from), b = this.ground(to);
+    const distance = Math.hypot(b.x - a.x, b.y - a.y) / this.W;
+    const lift = Math.min((p.type === 'n' ? .48 : .1) * this.W, Math.max(0, Math.min(a.y, b.y) - this.W));
+    p.node.setDepth(1e6);
+    if (p.type === 'n') this.sound('hop', from, p.type);
+    return new Promise(resolve => {
+      this.scene.tweens.addCounter({
+        from: 0, to: 1, duration: 125 + Math.min(85, distance * 15), ease: 'Sine.easeInOut',
+        onUpdate: tw => {
+          const t = tw.getValue() ?? 0;
+          p.node.setPosition(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t - lift * 4 * t * (1 - t));
+        },
+        onComplete: () => {
+          p.node.setPosition(b.x, b.y).setDepth(b.y);
+          this.sound(p.type === 'r' ? 'step-land' : 'land', to, p.type);
+          this.dust(b, 3, .6);
+          resolve();
+        },
+      });
+    });
+  }
 
   /** Knights hop in an arc and leave a dotted L showing how they moved. */
   private hop(p: PieceNode, from: Square, to: Square): Promise<void> {
@@ -849,8 +886,30 @@ export class PhaserBoard {
 
   // ---------- input ----------
 
+  private enableInput() {
+    const zone = this.scene.add.zone(0, 0, this.width, this.height).setOrigin(0);
+    this.root.add(zone);
+    const activate = () => zone.setInteractive({ useHandCursor: true });
+    if (this.opts.quick) {
+      // Phaser removes old zones before adding new ones. A board rebuilt twice
+      // in one frame would leave a destroyed zone in its input list. Queue only
+      // the surviving board, just before the next input update.
+      const events = this.scene.game.events;
+      events.once(Phaser.Core.Events.PRE_STEP, activate);
+      zone.once(Phaser.GameObjects.Events.DESTROY, () => events.off(Phaser.Core.Events.PRE_STEP, activate));
+    } else activate();
+    // A tap needs its press on the board too, so releases elsewhere don't count.
+    let pressed = false;
+    zone.on('pointerdown', () => (pressed = true));
+    zone.on('pointerout', () => (pressed = false));
+    zone.on('pointerup', (p: Phaser.Input.Pointer) => {
+      if (pressed) this.onTap(p.worldX, p.worldY);
+      pressed = false;
+    });
+  }
+
   private onTap(wx: number, wy: number) {
-    if (this.busy || !this.view) return;
+    if (this.busy || !this.view || !this.opts.onSquare) return;
     const sq = this.squareAt(wx - this.root.x, wy - this.root.y);
     // A move target wins, even if a token in front overlaps it.
     if (sq && this.view.targets.has(sq)) return this.opts.onSquare(sq);

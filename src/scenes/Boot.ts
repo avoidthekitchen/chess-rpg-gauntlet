@@ -3,7 +3,7 @@ import { goTo } from '../ui/screen';
 import { prepareJourneyPreview } from '../journeySave';
 
 const PIECES = ['pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
-// Chapter 1 (Bog) loads up front. Later chapters load their tokens in CoursePlay.preload; course portraits are CSS images.
+// The first lesson and the Gauntlet both start in the Bog. Each mode loads later tokens on demand.
 const SPRITE_SETS = ['ally', 'bog'];
 const COLORS = ['w', 'b'];
 export const BACKGROUNDS = ['title', 'map-region1', 'map-region2', 'map-region3', 'map-region4', 'map-region5', 'map-finale', 'town', 'battle-bog'];
@@ -27,7 +27,7 @@ export class BootScene extends Phaser.Scene {
     this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, (f: Phaser.Loader.File) => console.info(`Optional art missing: ${f.key}`));
     const note = document.getElementById('boot');
     this.load.on(Phaser.Loader.Events.PROGRESS, (v: number) => {
-      if (note) note.textContent = `Opening your story… ${Math.round(v * 100)}%`;
+      if (note) note.textContent = `Opening Pawnshire… ${Math.round(v * 100)}%`;
     });
   }
 
